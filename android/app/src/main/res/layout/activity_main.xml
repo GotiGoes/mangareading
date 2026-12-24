@@ -100,7 +100,7 @@
                         android:layout_height="46dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_input"
-                        android:hint="Paste directory URL (JS supported)..."
+                        android:hint="Paste directory URL (JS &amp; JSON)..."
                         android:inputType="textUri"
                         android:paddingHorizontal="14dp"
                         android:singleLine="true"
@@ -168,6 +168,22 @@
                             android:layout_height="wrap_content"
                             android:checked="true"
                             android:text="All"
+                            app:chipCornerRadius="12dp" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipManga"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Manga"
+                            app:chipCornerRadius="12dp" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipAnime"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Anime"
                             app:chipCornerRadius="12dp" />
 
                         <com.google.android.material.chip.Chip
@@ -290,7 +306,7 @@
                     android:paddingBottom="16dp" />
             </LinearLayout>
 
-            <!-- TAB 3: LIBRARY (Saved Sources + Reading History) -->
+            <!-- TAB 3: LIBRARY -->
             <LinearLayout
                 android:id="@+id/libraryTab"
                 android:layout_width="match_parent"
@@ -372,7 +388,6 @@
                 app:tint="#07171A" />
         </FrameLayout>
 
-        <!-- Modern Bottom Navigation -->
         <com.google.android.material.bottomnavigation.BottomNavigationView
             android:id="@+id/bottomNav"
             android:layout_width="match_parent"
@@ -402,7 +417,7 @@
                 android:background="#10141F"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="10dp">
+                android:paddingHorizontal="8dp">
 
                 <TextView
                     android:id="@+id/webTitleText"
@@ -417,13 +432,25 @@
                     android:textStyle="bold" />
 
                 <Button
-                    android:id="@+id/btnShield"
+                    android:id="@+id/btnSaveCurrentSite"
                     style="?attr/borderlessButtonStyle"
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
                     android:minWidth="0dp"
                     android:paddingHorizontal="8dp"
-                    android:text="Shield: ON"
+                    android:text="+ Save"
+                    android:textColor="#6EE7B7"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnShield"
+                    style="?attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="6dp"
+                    android:text="Shield"
                     android:textColor="#4FD1C5"
                     android:textSize="11sp" />
 
@@ -433,7 +460,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
                     android:minWidth="0dp"
-                    android:paddingHorizontal="8dp"
+                    android:paddingHorizontal="6dp"
                     android:text="Dim"
                     android:textColor="#CBD5E1"
                     android:textSize="11sp" />
@@ -444,7 +471,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
                     android:minWidth="0dp"
-                    android:paddingHorizontal="8dp"
+                    android:paddingHorizontal="6dp"
                     android:text="Full"
                     android:textColor="#CBD5E1"
                     android:textSize="11sp" />

@@ -31,7 +31,7 @@ pub struct DiscoverManga {
 }
 
 fn default_category() -> String {
-    "Manga".to_string()
+    "Directory".to_string()
 }
 
 #[derive(Debug, Serialize)]
@@ -269,16 +269,139 @@ fn prettify_host(host: &str) -> String {
     }
 }
 
-fn parse_html_directory(body: &str, base_url: &Url) -> Vec<MangaSource> {
-    let document = Html::parse_document(body);
-    let link_selector = Selector::parse("a[href], [data-url], [data-href]").expect("valid selector");
-    let img_selector = Selector::parse("img[alt]").expect("valid selector");
-    let base_host = base_url.host_str().unwrap_or_default();
+fn infer_category(page_url: &str, hint: &str) -> String {
+    let combined = format!("{} {}", page_url, hint).to_lowercase();
+    if combined.contains("anime") || combined.contains("streaming") {
+        "Anime".to_string()
+    } else if combined.contains("webtoon") || combined.contains("manhwa") {
+        "Webtoon".to_string()
+    } else if combined.contains("manga") || combined.contains("comic") {
+        "Manga".to_string()
+    } else {
+        "Directory".to_string()
+    }
+}
 
+fn collect_from_json_value(
+    val: &Value,
+    base_host: &str,
+    page_url: &str,
+    seen_hosts: &mut HashSet<String>,
+    out: &mut Vec<MangaSource>,
+) {
+    if out.len() >= 300 {
+        return;
+    }
+    match val {
+        Value::Array(arr) => {
+            for item in arr {
+                collect_from_json_value(item, base_host, page_url, seen_hosts, out);
+            }
+        }
+        Value::Object(map) => {
+            let url_keys = ["url", "link", "href", "site", "website", "domain", "mainUrl"];
+            let name_keys = ["name", "title", "label", "siteName", "displayName"];
+            let desc_keys = ["description", "desc", "summary", "note", "info", "tags"];
+
+            let mut found_url: Option<String> = None;
+            for k in &url_keys {
+                if let Some(s) = map.get(*k).and_then(|v| v.as_str()) {
+                    let t = s.trim();
+                    if t.starts_with("http://") || t.starts_with("https://") {
+                        found_url = Some(t.to_string());
+                        break;
+                    }
+                }
+            }
+
+            if let Some(u_str) = found_url {
+                if let Ok(resolved) = Url::parse(&u_str) {
+                    if !is_asset_path(resolved.path()) {
+                        if let Some(host) = resolved.host_str() {
+                            if !is_ignored_host(host, base_host)
+                                && !is_blocked_ad_url(resolved.as_str())
+                            {
+                                let nh = host.trim_start_matches("www.").to_lowercase();
+                                if seen_hosts.insert(nh.clone()) {
+                                    let mut name = prettify_host(&nh);
+                                    for nk in &name_keys {
+                                        if let Some(ns) = map.get(*nk).and_then(|v| v.as_str()) {
+                                            let nt = ns.trim();
+                                            if nt.len() >= 2 && nt.len() <= 60 && !is_generic_label(nt) {
+                                                name = nt.to_string();
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    let mut desc = nh.clone();
+                                    for dk in &desc_keys {
+                                        if let Some(ds) = map.get(*dk).and_then(|v| v.as_str()) {
+                                            let dt = ds.trim();
+                                            if !dt.is_empty() {
+                                                desc = dt.chars().take(120).collect();
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    let cat = infer_category(page_url, &desc);
+                                    out.push(MangaSource {
+                                        name,
+                                        url: resolved.to_string(),
+                                        category: cat,
+                                        description: desc,
+                                    });
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            for v in map.values() {
+                collect_from_json_value(v, base_host, page_url, seen_hosts, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn parse_captured_and_html(
+    captured_json: &str,
+    body: &str,
+    base_url: &Url,
+) -> Vec<MangaSource> {
+    let base_host = base_url.host_str().unwrap_or_default();
+    let page_url_str = base_url.as_str();
     let mut seen_hosts: HashSet<String> = HashSet::new();
     let mut results: Vec<MangaSource> = Vec::new();
 
+    // 1. Process sites captured from live page fetch/XHR JSON responses
+    if let Ok(val) = serde_json::from_str::<Value>(captured_json) {
+        collect_from_json_value(&val, base_host, page_url_str, &mut seen_hosts, &mut results);
+    }
+
+    // 2. Process embedded JSON scripts (__NEXT_DATA__, application/json) + DOM links
+    let document = Html::parse_document(body);
+    let script_selector = Selector::parse("script").expect("valid selector");
+    for script in document.select(&script_selector) {
+        let text: String = script.text().collect();
+        let trimmed = text.trim();
+        if (trimmed.starts_with('{') && trimmed.ends_with('}'))
+            || (trimmed.starts_with('[') && trimmed.ends_with(']'))
+        {
+            if let Ok(val) = serde_json::from_str::<Value>(trimmed) {
+                collect_from_json_value(&val, base_host, page_url_str, &mut seen_hosts, &mut results);
+            }
+        }
+    }
+
+    let link_selector = Selector::parse("a[href], [data-url], [data-href]").expect("valid selector");
+    let img_selector = Selector::parse("img[alt]").expect("valid selector");
+
     for element in document.select(&link_selector) {
+        if results.len() >= 300 {
+            break;
+        }
         let href = element
             .value()
             .attr("href")
@@ -364,13 +487,9 @@ fn parse_html_directory(body: &str, base_url: &Url) -> Vec<MangaSource> {
         results.push(MangaSource {
             name: candidate_name,
             url: resolved.to_string(),
-            category: "Directory".to_string(),
+            category: infer_category(page_url_str, &description),
             description,
         });
-
-        if results.len() >= 250 {
-            break;
-        }
     }
 
     results
@@ -448,7 +567,7 @@ fn fetch_sources_impl(raw_url: &str) -> FetchResponse {
         };
     }
 
-    let html_sources = parse_html_directory(&body, &parsed_url);
+    let html_sources = parse_captured_and_html("[]", &body, &parsed_url);
     FetchResponse {
         ok: !html_sources.is_empty(),
         error: if html_sources.is_empty() {
@@ -460,7 +579,11 @@ fn fetch_sources_impl(raw_url: &str) -> FetchResponse {
     }
 }
 
-fn extract_from_html_impl(html: &str, raw_base_url: &str) -> FetchResponse {
+fn extract_from_captured_and_html_impl(
+    captured_json: &str,
+    html: &str,
+    raw_base_url: &str,
+) -> FetchResponse {
     let parsed_url = match Url::parse(raw_base_url.trim()) {
         Ok(u) => u,
         Err(e) => {
@@ -471,11 +594,11 @@ fn extract_from_html_impl(html: &str, raw_base_url: &str) -> FetchResponse {
             };
         }
     };
-    let sources = parse_html_directory(html, &parsed_url);
+    let sources = parse_captured_and_html(captured_json, html, &parsed_url);
     if sources.is_empty() {
         return FetchResponse {
             ok: false,
-            error: Some("No external site links detected yet. Wait for the page to finish loading or scroll down, then tap Pick again.".into()),
+            error: Some("No external site links detected yet. Expand a row or reload the page, then tap Pick (or tap a site and use '+ Save').".into()),
             sources: vec![],
         };
     }
@@ -502,15 +625,15 @@ fn fetch_discover_manga_impl(query: &str) -> DiscoverResponse {
     };
 
     let client = match reqwest::blocking::Client::builder()
-        .user_agent("MangaHub-Rust-Android/2.0")
-        .timeout(Duration::from_secs(15))
+        .user_agent("MangaHub-Rust-Android/2.1")
+        .timeout(Duration::from_secs(20))
         .build()
     {
         Ok(c) => c,
         Err(e) => {
             return DiscoverResponse {
                 ok: false,
-                error: Some(format!("Client error: {}", e)),
+                error: Some(format!("Client error: {:?}", e)),
                 items: vec![],
             };
         }
@@ -521,7 +644,7 @@ fn fetch_discover_manga_impl(query: &str) -> DiscoverResponse {
         Err(e) => {
             return DiscoverResponse {
                 ok: false,
-                error: Some(format!("Network error: {}", e)),
+                error: Some(format!("Network error: {:?}", e)),
                 items: vec![],
             };
         }
@@ -683,18 +806,23 @@ pub extern "system" fn Java_com_mangahub_app_RustBridge_fetchSources<'local>(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_mangahub_app_RustBridge_extractFromHtml<'local>(
+pub extern "system" fn Java_com_mangahub_app_RustBridge_extractFromCapturedAndHtml<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
+    captured_json: JString<'local>,
     html: JString<'local>,
     base_url: JString<'local>,
 ) -> jstring {
+    let cap_str: String = env
+        .get_string(&captured_json)
+        .map(|s| s.into())
+        .unwrap_or_default();
     let html_str: String = env.get_string(&html).map(|s| s.into()).unwrap_or_default();
     let url_str: String = env
         .get_string(&base_url)
         .map(|s| s.into())
         .unwrap_or_default();
-    let resp = extract_from_html_impl(&html_str, &url_str);
+    let resp = extract_from_captured_and_html_impl(&cap_str, &html_str, &url_str);
     let json = serde_json::to_string(&resp)
         .unwrap_or_else(|_| r#"{"ok":false,"error":"Serialization error","sources":[]}"#.into());
     env.new_string(json)

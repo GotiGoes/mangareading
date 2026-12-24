@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -98,6 +99,16 @@ class MainActivity : AppCompatActivity() {
     private var discoverLoadedOnce: Boolean = false
     private var pendingScanUrl: String? = null
     private var pendingScanRunnable: Runnable? = null
+
+    private val jsCaptureHook = "(function(){" +
+        "if(window.__mhHooked)return;window.__mhHooked=true;window.__mhCaptured=[];" +
+        "function tryAdd(txt){try{var d=JSON.parse(txt);if(d&&typeof d==='object'){window.__mhCaptured.push(d);}}catch(e){}}" +
+        "var origFetch=window.fetch;" +
+        "if(origFetch){window.fetch=function(){return origFetch.apply(this,arguments).then(function(r){try{r.clone().text().then(tryAdd);}catch(e){}return r;});};}" +
+        "var origOpen=XMLHttpRequest.prototype.open;var origSend=XMLHttpRequest.prototype.send;" +
+        "XMLHttpRequest.prototype.open=function(){return origOpen.apply(this,arguments);};" +
+        "XMLHttpRequest.prototype.send=function(){this.addEventListener('load',function(){try{if(this.responseText)tryAdd(this.responseText);}catch(e){}});return origSend.apply(this,arguments);};" +
+        "})();"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -233,7 +244,12 @@ class MainActivity : AppCompatActivity() {
             blockNetworkImage = true
         }
         scannerWebView.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                view?.evaluateJavascript(jsCaptureHook, null)
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
+                view?.evaluateJavascript(jsCaptureHook, null)
                 val target = pendingScanUrl ?: return
                 val actualUrl = url ?: target
                 pendingScanRunnable?.let { mainHandler.removeCallbacks(it) }
@@ -243,8 +259,7 @@ class MainActivity : AppCompatActivity() {
                     extractFromJsWebView(scannerWebView, actualUrl)
                 }
                 pendingScanRunnable = r
-                // Wait briefly for JS SPA frameworks (React/Vue/Next.js) to hydrate cards
-                mainHandler.postDelayed(r, 2200)
+                mainHandler.postDelayed(r, 2600)
             }
         }
     }
@@ -261,6 +276,10 @@ class MainActivity : AppCompatActivity() {
             setSupportMultipleWindows(false)
         }
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                view?.evaluateJavascript(jsCaptureHook, null)
+            }
+
             override fun shouldInterceptRequest(
                 view: WebView?,
                 request: WebResourceRequest?
@@ -284,6 +303,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
+                view?.evaluateJavascript(jsCaptureHook, null)
                 if (!url.isNullOrBlank()) {
                     currentWebUrl = url
                     val title = view?.title?.takeIf { it.isNotBlank() } ?: url
@@ -314,6 +334,10 @@ class MainActivity : AppCompatActivity() {
             ).show()
         }
 
+        findViewById<Button>(R.id.btnSaveCurrentSite).setOnClickListener {
+            saveCurrentWebViewSite()
+        }
+
         btnDim.setOnClickListener {
             dimEnabled = !dimEnabled
             dimOverlay.visibility = if (dimEnabled) View.VISIBLE else View.GONE
@@ -334,7 +358,7 @@ class MainActivity : AppCompatActivity() {
             if (currentWebUrl.isBlank()) {
                 Toast.makeText(this, "Wait for page to finish loading", Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(this, "Scanning live page with Rust...", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Scanning captured JSON & DOM...", Toast.LENGTH_SHORT).show()
                 extractFromJsWebView(webView, currentWebUrl)
             }
         }
@@ -346,8 +370,37 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun saveCurrentWebViewSite() {
+        val url = currentWebUrl
+        if (url.isBlank()) return
+        val host = Uri.parse(url).host?.removePrefix("www.") ?: url
+        val defaultName = webView.title?.takeIf { it.isNotBlank() && it.length <= 40 } ?: host
+        val categories = arrayOf("Manga", "Anime", "Webtoon", "Custom")
+
+        AlertDialog.Builder(this)
+            .setTitle("Save \"$defaultName\" as...")
+            .setItems(categories) { _, which ->
+                val cat = categories[which]
+                val incoming = JSONArray().apply {
+                    put(JSONObject().apply {
+                        put("name", defaultName)
+                        put("url", url)
+                        put("category", cat)
+                        put("description", host)
+                    })
+                }
+                val merged = JSONObject(RustBridge.mergeSources(allSourcesJson, incoming.toString()))
+                allSourcesJson = merged.optJSONArray("sources")?.toString() ?: allSourcesJson
+                prefs.edit().putString("cached_sources_json", allSourcesJson).apply()
+                refreshList()
+                Toast.makeText(this, "Saved to $cat sources!", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun updateShieldButton() {
-        btnShield.text = if (adBlockEnabled) "Shield: ON" else "Shield: OFF"
+        btnShield.text = if (adBlockEnabled) "Shield" else "Shield:OFF"
     }
 
     private fun setFullscreen(enabled: Boolean) {
@@ -410,6 +463,8 @@ class MainActivity : AppCompatActivity() {
         categoryChipGroup.setOnCheckedStateChangeListener { _, checkedIds ->
             val id = checkedIds.firstOrNull() ?: R.id.chipAll
             selectedCategory = when (id) {
+                R.id.chipManga -> "Manga"
+                R.id.chipAnime -> "Anime"
                 R.id.chipOfficial -> "Official"
                 R.id.chipWebtoon -> "Webtoon"
                 R.id.chipDirectory -> "Directory"
@@ -450,10 +505,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startSmartJsScan(url: String) {
-        statusText.text = "Rendering JS & scanning directory..."
+        statusText.text = "Capturing JSON & JS DOM..."
         fetchButton.isEnabled = false
 
-        // If it looks like a JSON feed, use direct Rust HTTP first
         if (url.endsWith(".json", ignoreCase = true)) {
             scope.launch {
                 val raw = withContext(Dispatchers.IO) { RustBridge.fetchSources(url) }
@@ -470,46 +524,47 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        // Load in hidden JS-enabled WebView so SPA/React/Vue directories render all their links
         pendingScanUrl = url
         scannerWebView.loadUrl(url)
     }
 
     private fun extractFromJsWebView(targetWebView: WebView, pageUrl: String) {
-        targetWebView.evaluateJavascript("document.documentElement.outerHTML") { rawResult ->
-            fetchButton.isEnabled = true
-            val html = try {
-                JSONTokener(rawResult).nextValue() as? String ?: ""
+        targetWebView.evaluateJavascript("JSON.stringify(window.__mhCaptured || [])") { capRaw ->
+            val capturedJson = try {
+                JSONTokener(capRaw).nextValue() as? String ?: "[]"
             } catch (_: Exception) {
-                ""
+                "[]"
             }
-            if (html.isBlank()) {
-                statusText.text = "Could not read page DOM"
-                Toast.makeText(this, "Could not read page HTML. Try 'Go' and tap 'Pick'.", Toast.LENGTH_LONG).show()
-                return@evaluateJavascript
-            }
-            scope.launch {
-                val extracted = withContext(Dispatchers.IO) {
-                    RustBridge.extractFromHtml(html, pageUrl)
+            targetWebView.evaluateJavascript("document.documentElement.outerHTML") { htmlRaw ->
+                fetchButton.isEnabled = true
+                val html = try {
+                    JSONTokener(htmlRaw).nextValue() as? String ?: ""
+                } catch (_: Exception) {
+                    ""
                 }
-                val obj = JSONObject(extracted)
-                if (obj.optBoolean("ok", false)) {
-                    val arr = obj.optJSONArray("sources") ?: JSONArray()
-                    val candidates = parseSources(arr.toString())
-                    statusText.text = "Found ${candidates.size} sites — pick the ones to add"
-                    showSourcePickerDialog(candidates)
-                } else {
-                    val err = obj.optString("error", "No sites found")
-                    statusText.text = "Scan note: open with 'Go' then tap 'Pick'"
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Page Needs Interactive Load")
-                        .setMessage("$err\n\nSome sites require you to scroll or pass a check first. Open it in the main WebView and tap 'Pick' on the bottom bar once the list appears?")
-                        .setPositiveButton("Open in WebView") { _, _ ->
-                            currentSourceRootUrl = ""
-                            openUrlInWebView(pageUrl)
-                        }
-                        .setNegativeButton("Close", null)
-                        .show()
+                scope.launch {
+                    val extracted = withContext(Dispatchers.IO) {
+                        RustBridge.extractFromCapturedAndHtml(capturedJson, html, pageUrl)
+                    }
+                    val obj = JSONObject(extracted)
+                    if (obj.optBoolean("ok", false)) {
+                        val arr = obj.optJSONArray("sources") ?: JSONArray()
+                        val candidates = parseSources(arr.toString())
+                        statusText.text = "Found ${candidates.size} sites — select ones to add"
+                        showSourcePickerDialog(candidates)
+                    } else {
+                        val err = obj.optString("error", "No sites found")
+                        statusText.text = "Tap 'Go', open any site, and tap '+ Save'"
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("No Links Extracted Yet")
+                            .setMessage("$err\n\nTip: If this directory loads links lazily on click, open it in WebView, expand a row or open any site, and tap '+ Save' in the top bar!")
+                            .setPositiveButton("Open in WebView") { _, _ ->
+                                currentSourceRootUrl = ""
+                                openUrlInWebView(pageUrl)
+                            }
+                            .setNegativeButton("Close", null)
+                            .show()
+                    }
                 }
             }
         }
@@ -541,7 +596,7 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
                 discoverAdapter.submit(items)
-                discoverStatusText.text = "Showing ${items.size} titles (tap any to read on your sources)"
+                discoverStatusText.text = "Showing ${items.size} titles (tap any to search on your sources)"
             } else {
                 val err = obj.optString("error", "Failed to load")
                 discoverStatusText.text = "API error: $err"
@@ -847,7 +902,7 @@ class MainActivity : AppCompatActivity() {
         layout.addView(urlInput)
 
         AlertDialog.Builder(this)
-            .setTitle(if (existing == null) "Add Manga Source" else "Edit Manga Source")
+            .setTitle(if (existing == null) "Add Source" else "Edit Source")
             .setView(layout)
             .setPositiveButton("Save") { _, _ ->
                 val name = nameInput.text.toString().trim()
@@ -961,7 +1016,7 @@ class MainActivity : AppCompatActivity() {
         val resumeMap = getResumeMap()
         val parsed = parseSources(filteredJson)
         adapter.submit(parsed, favs, resumeMap)
-        if (statusText.text.startsWith("Rust engine") || statusText.text.startsWith("Showing")) {
+        if (statusText.text.startsWith("Rust engine") || statusText.text.startsWith("Showing") || statusText.text.endsWith("sources ready")) {
             statusText.text = "${parsed.size} sources ready"
         }
     }
