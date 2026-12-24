@@ -545,8 +545,7 @@ class MainActivity : AppCompatActivity() {
         }
         val labels = Array(arr.length()) { i ->
             val o = arr.getJSONObject(i)
-            "${o.optString("title")}
-${o.optString("url")}"
+            "${o.optString("title")}\n${o.optString("url")}"
         }
         AlertDialog.Builder(this)
             .setTitle("Recent Pages")
