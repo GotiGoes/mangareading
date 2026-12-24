@@ -5,11 +5,10 @@ object RustBridge {
         System.loadLibrary("mangahub")
     }
 
-    external fun defaultSources(): String
-    external fun fetchSources(url: String): String
-    external fun extractFromCapturedAndHtml(capturedJson: String, html: String, baseUrl: String): String
-    external fun fetchDiscoverManga(query: String): String
-    external fun mergeSources(existingJson: String, incomingJson: String): String
-    external fun filterSources(sourcesJson: String, query: String, category: String): String
-    external fun isBlockedUrl(url: String): Boolean
+    external fun listSources(pluginsJson: String, localDir: String): String
+    external fun getMangaList(sourceId: String, page: Int, query: String, pluginsJson: String, localDir: String): String
+    external fun getMangaDetails(sourceId: String, mangaId: String, pluginsJson: String, localDir: String): String
+    external fun getChapterPages(sourceId: String, chapterId: String, pluginsJson: String, localDir: String, cacheDir: String): String
+    external fun validatePluginJson(pluginJson: String): String
+    external fun samplePluginJson(): String
 }

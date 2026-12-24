@@ -1,145 +1,98 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0B0D13">
+    android:background="#0B0D13"
+    android:orientation="vertical">
 
-    <!-- Hidden off-screen WebView for JS-rendered directory scanning -->
-    <WebView
-        android:id="@+id/scannerWebView"
-        android:layout_width="1dp"
-        android:layout_height="1dp"
-        android:visibility="invisible" />
-
-    <!-- Main Tabbed Shell -->
-    <LinearLayout
-        android:id="@+id/mainShell"
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical">
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
-        <FrameLayout
+        <!-- TAB 1: BROWSE (Kotatsu-style Cover Grid) -->
+        <LinearLayout
+            android:id="@+id/browseTab"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1">
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:paddingHorizontal="14dp"
+            android:paddingTop="14dp">
 
-            <!-- TAB 1: SOURCES -->
             <LinearLayout
-                android:id="@+id/sourcesTab"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:orientation="vertical"
-                android:paddingHorizontal="16dp"
-                android:paddingTop="14dp">
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingBottom="8dp">
 
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingBottom="12dp">
+                    android:layout_weight="1"
+                    android:orientation="vertical">
 
-                    <LinearLayout
-                        android:layout_width="0dp"
+                    <TextView
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
+                        android:text="MangaHub"
+                        android:textColor="#F8FAFC"
+                        android:textSize="24sp"
+                        android:textStyle="bold" />
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="MangaHub"
-                            android:textColor="#F8FAFC"
-                            android:textSize="24sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/statusText"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Rust engine ready"
-                            android:textColor="#7DD3FC"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/savedDirsButton"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                    <TextView
+                        android:id="@+id/browseStatusText"
                         android:layout_width="wrap_content"
-                        android:layout_height="38dp"
-                        android:minWidth="0dp"
-                        android:paddingHorizontal="12dp"
-                        android:text="Dirs"
-                        android:textSize="12sp"
-                        app:cornerRadius="12dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/restoreDefaultsButton"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="38dp"
-                        android:minWidth="0dp"
-                        android:paddingHorizontal="10dp"
-                        android:text="Reset"
-                        android:textColor="#94A3B8"
+                        android:layout_height="wrap_content"
+                        android:text="Rust Provider Engine"
+                        android:textColor="#7DD3FC"
                         android:textSize="12sp" />
                 </LinearLayout>
 
-                <!-- Smart Directory Scanner Bar -->
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnLoadMore"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="12dp"
+                    android:text="More"
+                    android:textSize="12sp"
+                    app:cornerRadius="12dp" />
+            </LinearLayout>
+
+            <!-- Source Switcher Chips -->
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingBottom="8dp"
+                android:scrollbars="none">
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/sourceChipGroup"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingBottom="10dp">
+                    app:selectionRequired="true"
+                    app:singleSelection="true" />
+            </HorizontalScrollView>
 
-                    <EditText
-                        android:id="@+id/directoryUrlInput"
-                        android:layout_width="0dp"
-                        android:layout_height="46dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_input"
-                        android:hint="Paste directory URL (JS &amp; JSON)..."
-                        android:inputType="textUri"
-                        android:paddingHorizontal="14dp"
-                        android:singleLine="true"
-                        android:textColor="#F1F5F9"
-                        android:textColorHint="#64748B"
-                        android:textSize="13sp" />
+            <!-- Search Bar -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingBottom="10dp">
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/fetchButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="46dp"
-                        android:layout_marginStart="8dp"
-                        android:minWidth="0dp"
-                        android:paddingHorizontal="16dp"
-                        android:text="Pick"
-                        android:textStyle="bold"
-                        app:cornerRadius="14dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/openUrlDirectButton"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="46dp"
-                        android:layout_marginStart="6dp"
-                        android:minWidth="0dp"
-                        android:paddingHorizontal="12dp"
-                        android:text="Go"
-                        app:cornerRadius="14dp"
-                        app:strokeColor="#2A344B" />
-                </LinearLayout>
-
-                <!-- Search Sources -->
                 <EditText
-                    android:id="@+id/searchInput"
-                    android:layout_width="match_parent"
-                    android:layout_height="42dp"
-                    android:layout_marginBottom="8dp"
+                    android:id="@+id/browseSearchInput"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
                     android:background="@drawable/bg_input"
-                    android:hint="Filter your sources..."
+                    android:hint="Search manga in selected source..."
+                    android:imeOptions="actionSearch"
                     android:inputType="text"
                     android:paddingHorizontal="14dp"
                     android:singleLine="true"
@@ -147,447 +100,154 @@
                     android:textColorHint="#64748B"
                     android:textSize="13sp" />
 
-                <!-- Category Filter Chips -->
-                <HorizontalScrollView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:scrollbars="none"
-                    android:paddingBottom="8dp">
-
-                    <com.google.android.material.chip.ChipGroup
-                        android:id="@+id/categoryChipGroup"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        app:selectionRequired="true"
-                        app:singleSelection="true">
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipAll"
-                            style="@style/Widget.Material3.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:checked="true"
-                            android:text="All"
-                            app:chipCornerRadius="12dp" />
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipManga"
-                            style="@style/Widget.Material3.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Manga"
-                            app:chipCornerRadius="12dp" />
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipAnime"
-                            style="@style/Widget.Material3.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Anime"
-                            app:chipCornerRadius="12dp" />
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipOfficial"
-                            style="@style/Widget.Material3.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Official"
-                            app:chipCornerRadius="12dp" />
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipWebtoon"
-                            style="@style/Widget.Material3.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Webtoon"
-                            app:chipCornerRadius="12dp" />
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipDirectory"
-                            style="@style/Widget.Material3.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Directory"
-                            app:chipCornerRadius="12dp" />
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipCustom"
-                            style="@style/Widget.Material3.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Custom"
-                            app:chipCornerRadius="12dp" />
-                    </com.google.android.material.chip.ChipGroup>
-                </HorizontalScrollView>
-
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/sourcesRecyclerView"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:clipToPadding="false"
-                    android:paddingBottom="80dp" />
-            </LinearLayout>
-
-            <!-- TAB 2: DISCOVER (Rust Jikan Manga API) -->
-            <LinearLayout
-                android:id="@+id/discoverTab"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:orientation="vertical"
-                android:paddingHorizontal="16dp"
-                android:paddingTop="14dp"
-                android:visibility="gone">
-
-                <TextView
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/browseSearchButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Discover Manga"
-                    android:textColor="#F8FAFC"
-                    android:textSize="24sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/discoverStatusText"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingBottom="10dp"
-                    android:text="Powered by Rust + Jikan API"
-                    android:textColor="#7DD3FC"
-                    android:textSize="12sp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingBottom="12dp">
-
-                    <EditText
-                        android:id="@+id/discoverSearchInput"
-                        android:layout_width="0dp"
-                        android:layout_height="46dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_input"
-                        android:hint="Search any manga title..."
-                        android:imeOptions="actionSearch"
-                        android:inputType="text"
-                        android:paddingHorizontal="14dp"
-                        android:singleLine="true"
-                        android:textColor="#F1F5F9"
-                        android:textColorHint="#64748B"
-                        android:textSize="13sp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/discoverSearchButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="46dp"
-                        android:layout_marginStart="8dp"
-                        android:minWidth="0dp"
-                        android:paddingHorizontal="16dp"
-                        android:text="Search"
-                        app:cornerRadius="14dp" />
-                </LinearLayout>
-
-                <ProgressBar
-                    android:id="@+id/discoverProgress"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center_horizontal"
-                    android:padding="12dp"
-                    android:visibility="gone" />
-
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/discoverRecyclerView"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:clipToPadding="false"
-                    android:paddingBottom="16dp" />
-            </LinearLayout>
-
-            <!-- TAB 3: LIBRARY -->
-            <LinearLayout
-                android:id="@+id/libraryTab"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:orientation="vertical"
-                android:paddingHorizontal="16dp"
-                android:paddingTop="14dp"
-                android:visibility="gone">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingBottom="10dp">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Library"
-                        android:textColor="#F8FAFC"
-                        android:textSize="24sp"
-                        android:textStyle="bold" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/clearHistoryButton"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="38dp"
-                        android:text="Clear History"
-                        android:textColor="#94A3B8"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingBottom="6dp"
-                    android:text="STARRED SOURCES"
-                    android:textColor="#64748B"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/savedSourcesRecyclerView"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingTop="10dp"
-                    android:paddingBottom="6dp"
-                    android:text="RECENTLY READ PAGES"
-                    android:textColor="#64748B"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-                <ListView
-                    android:id="@+id/historyListView"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:divider="#1E2536"
-                    android:dividerHeight="1dp" />
-            </LinearLayout>
-
-            <com.google.android.material.floatingactionbutton.FloatingActionButton
-                android:id="@+id/addSiteFab"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="bottom|end"
-                android:layout_margin="18dp"
-                android:contentDescription="Add custom site"
-                app:backgroundTint="#4FD1C5"
-                app:srcCompat="@android:drawable/ic_input_add"
-                app:tint="#07171A" />
-        </FrameLayout>
-
-        <com.google.android.material.bottomnavigation.BottomNavigationView
-            android:id="@+id/bottomNav"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="#10141F"
-            app:itemActiveIndicatorStyle="@style/Widget.Material3.BottomNavigationView.ActiveIndicator"
-            app:menu="@menu/bottom_nav_menu" />
-    </LinearLayout>
-
-    <!-- Embedded Interactive WebView -->
-    <FrameLayout
-        android:id="@+id/webContainer"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#0B0D13"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="vertical">
-
-            <LinearLayout
-                android:id="@+id/webTopBar"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:background="#10141F"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingHorizontal="8dp">
-
-                <TextView
-                    android:id="@+id/webTitleText"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:singleLine="true"
-                    android:text="Loading..."
-                    android:textColor="#F1F5F9"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <Button
-                    android:id="@+id/btnSaveCurrentSite"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="8dp"
                     android:minWidth="0dp"
-                    android:paddingHorizontal="8dp"
-                    android:text="+ Save"
-                    android:textColor="#6EE7B7"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-                <Button
-                    android:id="@+id/btnShield"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="6dp"
-                    android:text="Shield"
-                    android:textColor="#4FD1C5"
-                    android:textSize="11sp" />
-
-                <Button
-                    android:id="@+id/btnDim"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="6dp"
-                    android:text="Dim"
-                    android:textColor="#CBD5E1"
-                    android:textSize="11sp" />
-
-                <Button
-                    android:id="@+id/btnFullscreen"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="6dp"
-                    android:text="Full"
-                    android:textColor="#CBD5E1"
-                    android:textSize="11sp" />
+                    android:paddingHorizontal="16dp"
+                    android:text="Go"
+                    app:cornerRadius="14dp" />
             </LinearLayout>
 
             <ProgressBar
-                android:id="@+id/webProgress"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent"
-                android:layout_height="3dp"
-                android:max="100"
+                android:id="@+id/browseProgress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:padding="12dp"
                 android:visibility="gone" />
 
-            <WebView
-                android:id="@+id/siteWebView"
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/mangaGridRecyclerView"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:clipToPadding="false"
+                android:paddingBottom="12dp" />
+        </LinearLayout>
+
+        <!-- TAB 2: LIBRARY -->
+        <LinearLayout
+            android:id="@+id/libraryTab"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:paddingHorizontal="14dp"
+            android:paddingTop="14dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingBottom="4dp"
+                android:text="Library"
+                android:textColor="#F8FAFC"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/libraryEmptyText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingVertical="12dp"
+                android:text="Bookmark any manga to save it here."
+                android:textColor="#94A3B8"
+                android:textSize="13sp" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/libraryGridRecyclerView"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1" />
-
-            <LinearLayout
-                android:id="@+id/webBottomBar"
-                android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:background="#10141F"
-                android:gravity="center"
-                android:orientation="horizontal"
-                android:paddingHorizontal="4dp">
-
-                <Button
-                    android:id="@+id/btnBack"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:paddingHorizontal="2dp"
-                    android:text="Back"
-                    android:textColor="#CBD5E1"
-                    android:textSize="11sp" />
-
-                <Button
-                    android:id="@+id/btnForward"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:paddingHorizontal="2dp"
-                    android:text="Fwd"
-                    android:textColor="#CBD5E1"
-                    android:textSize="11sp" />
-
-                <Button
-                    android:id="@+id/btnReload"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:paddingHorizontal="2dp"
-                    android:text="Reload"
-                    android:textColor="#CBD5E1"
-                    android:textSize="11sp" />
-
-                <Button
-                    android:id="@+id/btnImportPage"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:paddingHorizontal="2dp"
-                    android:text="Pick"
-                    android:textColor="#4FD1C5"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-                <Button
-                    android:id="@+id/btnExternal"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:paddingHorizontal="2dp"
-                    android:text="Ext"
-                    android:textColor="#CBD5E1"
-                    android:textSize="11sp" />
-
-                <Button
-                    android:id="@+id/btnHome"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:paddingHorizontal="2dp"
-                    android:text="Home"
-                    android:textColor="#CBD5E1"
-                    android:textSize="11sp" />
-            </LinearLayout>
         </LinearLayout>
 
-        <View
-            android:id="@+id/dimOverlay"
+        <!-- TAB 3: PLUGINS & LOCAL CBZ -->
+        <LinearLayout
+            android:id="@+id/pluginsTab"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#66000000"
-            android:clickable="false"
-            android:focusable="false"
-            android:visibility="gone" />
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="14dp"
+            android:visibility="gone">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnExitFullscreen"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_gravity="top|end"
-            android:layout_margin="12dp"
-            android:alpha="0.8"
-            android:text="Exit Full"
-            android:textSize="11sp"
-            android:visibility="gone"
-            app:cornerRadius="18dp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Sources &amp; Plugins"
+                android:textColor="#F8FAFC"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="4dp"
+                android:paddingBottom="14dp"
+                android:text="Import offline .cbz/.zip archives or load custom JSON/CSS-selector site plugins into the Rust provider engine."
+                android:textColor="#94A3B8"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingBottom="12dp">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnImportCbz"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_weight="1"
+                    android:text="Import CBZ"
+                    app:cornerRadius="14dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAddPlugin"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="+ JSON Plugin"
+                    app:cornerRadius="14dp" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCopyTemplate"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:layout_marginBottom="14dp"
+                android:text="Copy Sample JSON Plugin Template"
+                app:cornerRadius="12dp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingBottom="6dp"
+                android:text="INSTALLED CUSTOM PLUGINS (TAP TO REMOVE)"
+                android:textColor="#64748B"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <ListView
+                android:id="@+id/pluginsListView"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:divider="#1E2536"
+                android:dividerHeight="1dp" />
+        </LinearLayout>
     </FrameLayout>
-</FrameLayout>
+
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottomNav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#10141F"
+        app:itemActiveIndicatorStyle="@style/Widget.Material3.BottomNavigationView.ActiveIndicator"
+        app:menu="@menu/bottom_nav_menu" />
+</LinearLayout>
