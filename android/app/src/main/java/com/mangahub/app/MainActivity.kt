@@ -15,9 +15,11 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -72,7 +74,6 @@ class MainActivity : AppCompatActivity() {
     private var adBlockEnabled: Boolean = true
     private var dimEnabled: Boolean = false
     private var fullscreenEnabled: Boolean = false
-    private var blockedCount: Int = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -114,7 +115,6 @@ class MainActivity : AppCompatActivity() {
 
         directoryUrlInput.setText(prefs.getString("last_directory_url", ""))
 
-        // Merge saved sources with defaults so defaults are never lost
         val defaults = RustBridge.defaultSources()
         val cached = prefs.getString("cached_sources_json", null)
         allSourcesJson = if (cached.isNullOrBlank()) {
@@ -168,7 +168,6 @@ class MainActivity : AppCompatActivity() {
             ): WebResourceResponse? {
                 val reqUrl = request?.url?.toString() ?: return null
                 if (adBlockEnabled && RustBridge.isBlockedUrl(reqUrl)) {
-                    blockedCount++
                     return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
                 }
                 return super.shouldInterceptRequest(view, request)
@@ -180,7 +179,6 @@ class MainActivity : AppCompatActivity() {
             ): Boolean {
                 val target = request?.url?.toString() ?: return false
                 if (adBlockEnabled && RustBridge.isBlockedUrl(target)) {
-                    blockedCount++
                     return true
                 }
                 return false
@@ -233,7 +231,7 @@ class MainActivity : AppCompatActivity() {
             if (webView.canGoForward()) webView.goForward()
         }
         findViewById<Button>(R.id.btnReload).setOnClickListener { webView.reload() }
-        findViewById<Button>(R.id.btnImportPage).setOnClickListener { importLinksFromWebView() }
+        findViewById<Button>(R.id.btnImportPage).setOnClickListener { pickLinksFromWebView() }
         findViewById<Button>(R.id.btnHome).setOnClickListener { closeWebView() }
         findViewById<Button>(R.id.btnExternal).setOnClickListener {
             if (currentWebUrl.isNotBlank()) {
@@ -260,8 +258,10 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Enter a directory URL first", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            prefs.edit().putString("last_directory_url", url).apply()
-            fetchAndMergeDirectory(url)
+            val normalized = normalizeUrl(url)
+            prefs.edit().putString("last_directory_url", normalized).apply()
+            saveDirectoryBookmark(normalized)
+            fetchAndPickDirectory(normalized)
         }
 
         openUrlDirectButton.setOnClickListener {
@@ -271,10 +271,13 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             val url = normalizeUrl(raw)
+            prefs.edit().putString("last_directory_url", url).apply()
+            saveDirectoryBookmark(url)
             currentSourceRootUrl = ""
             openUrlInWebView(url)
         }
 
+        findViewById<Button>(R.id.savedDirsButton).setOnClickListener { showSavedDirectoriesDialog() }
         findViewById<Button>(R.id.historyButton).setOnClickListener { showHistoryDialog() }
 
         findViewById<Button>(R.id.restoreDefaultsButton).setOnClickListener {
@@ -324,8 +327,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun fetchAndMergeDirectory(url: String) {
-        statusText.text = "Fetching & merging via Rust..."
+    private fun fetchAndPickDirectory(url: String) {
+        statusText.text = "Scanning directory via Rust..."
         fetchButton.isEnabled = false
 
         scope.launch {
@@ -337,30 +340,32 @@ class MainActivity : AppCompatActivity() {
             val obj = JSONObject(rawResponse)
             if (obj.optBoolean("ok", false)) {
                 val fetchedArray = obj.optJSONArray("sources") ?: JSONArray()
-                val mergeResult = JSONObject(
-                    RustBridge.mergeSources(allSourcesJson, fetchedArray.toString())
-                )
-                allSourcesJson = mergeResult.optJSONArray("sources")?.toString() ?: allSourcesJson
-                prefs.edit().putString("cached_sources_json", allSourcesJson).apply()
-                val added = mergeResult.optInt("added_count", 0)
-                val total = mergeResult.optInt("total_count", 0)
-                statusText.text = "Merged +$added new sources ($total total — defaults kept)"
-                refreshList()
+                val candidates = parseSources(fetchedArray.toString())
+                statusText.text = "Found ${candidates.size} sites — select the ones to add"
+                showSourcePickerDialog(candidates, url)
             } else {
                 val err = obj.optString("error", "Unknown error")
-                statusText.text = "Fetch failed: $err"
-                Toast.makeText(this@MainActivity, err, Toast.LENGTH_LONG).show()
+                statusText.text = "Scan note: $err"
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Open in WebView Instead?")
+                    .setMessage("$err\n\nWould you like to open this directory in the WebView so you can tap 'Pick' once it finishes loading?")
+                    .setPositiveButton("Open in WebView") { _, _ ->
+                        currentSourceRootUrl = ""
+                        openUrlInWebView(url)
+                    }
+                    .setNegativeButton("Close", null)
+                    .show()
             }
         }
     }
 
-    private fun importLinksFromWebView() {
+    private fun pickLinksFromWebView() {
         val pageUrl = currentWebUrl
         if (pageUrl.isBlank()) {
             Toast.makeText(this, "Wait for page to finish loading", Toast.LENGTH_SHORT).show()
             return
         }
-        Toast.makeText(this, "Extracting links with Rust...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Scanning page links with Rust...", Toast.LENGTH_SHORT).show()
         webView.evaluateJavascript("document.documentElement.outerHTML") { rawResult ->
             val html = try {
                 JSONTokener(rawResult).nextValue() as? String ?: ""
@@ -378,24 +383,195 @@ class MainActivity : AppCompatActivity() {
                 val obj = JSONObject(extracted)
                 if (obj.optBoolean("ok", false)) {
                     val arr = obj.optJSONArray("sources") ?: JSONArray()
-                    val merged = JSONObject(RustBridge.mergeSources(allSourcesJson, arr.toString()))
-                    allSourcesJson = merged.optJSONArray("sources")?.toString() ?: allSourcesJson
-                    prefs.edit().putString("cached_sources_json", allSourcesJson).apply()
-                    val added = merged.optInt("added_count", 0)
-                    val total = merged.optInt("total_count", 0)
-                    statusText.text = "Imported +$added new sources from WebView ($total total)"
-                    refreshList()
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Imported +$added new sources!",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    val candidates = parseSources(arr.toString())
+                    showSourcePickerDialog(candidates, pageUrl)
                 } else {
                     val err = obj.optString("error", "No links found")
                     Toast.makeText(this@MainActivity, err, Toast.LENGTH_LONG).show()
                 }
             }
         }
+    }
+
+    private fun showSourcePickerDialog(candidates: List<MangaSource>, fromUrl: String) {
+        if (candidates.isEmpty()) {
+            Toast.makeText(this, "No sites found to pick", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val existingUrls = parseSources(allSourcesJson).map { it.url.lowercase() }.toSet()
+        val selectedUrls = mutableSetOf<String>()
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(36, 20, 36, 8)
+        }
+
+        val filterInput = EditText(this).apply {
+            hint = "Filter ${candidates.size} detected sites..."
+            setSingleLine(true)
+        }
+        container.addView(filterInput)
+
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val selectAllBtn = Button(this).apply { text = "Select Visible" }
+        val clearAllBtn = Button(this).apply { text = "Clear" }
+        btnRow.addView(selectAllBtn)
+        btnRow.addView(clearAllBtn)
+        container.addView(btnRow)
+
+        val listView = ListView(this).apply {
+            choiceMode = ListView.CHOICE_MODE_MULTIPLE
+        }
+        val listParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            (resources.displayMetrics.heightPixels * 0.48).toInt()
+        )
+        container.addView(listView, listParams)
+
+        var visibleCandidates: List<MangaSource> = candidates
+
+        fun bindVisible(query: String) {
+            val q = query.trim().lowercase()
+            visibleCandidates = if (q.isEmpty()) {
+                candidates
+            } else {
+                candidates.filter {
+                    it.name.lowercase().contains(q) ||
+                        it.url.lowercase().contains(q) ||
+                        it.description.lowercase().contains(q)
+                }
+            }
+            val labels = visibleCandidates.map { src ->
+                val badge = if (existingUrls.contains(src.url.lowercase())) " [Added]" else ""
+                "${src.name}$badge\n${src.description.ifBlank { src.url }}"
+            }
+            val arrAdapter = ArrayAdapter(
+                this,
+                android.R.layout.simple_list_item_multiple_choice,
+                labels
+            )
+            listView.adapter = arrAdapter
+            visibleCandidates.forEachIndexed { idx, src ->
+                listView.setItemChecked(idx, selectedUrls.contains(src.url))
+            }
+        }
+
+        listView.setOnItemClickListener { _, _, position, _ ->
+            val src = visibleCandidates[position]
+            if (listView.isItemChecked(position)) {
+                selectedUrls.add(src.url)
+            } else {
+                selectedUrls.remove(src.url)
+            }
+        }
+
+        selectAllBtn.setOnClickListener {
+            visibleCandidates.forEachIndexed { idx, src ->
+                selectedUrls.add(src.url)
+                listView.setItemChecked(idx, true)
+            }
+        }
+
+        clearAllBtn.setOnClickListener {
+            selectedUrls.clear()
+            for (i in visibleCandidates.indices) {
+                listView.setItemChecked(i, false)
+            }
+        }
+
+        filterInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                bindVisible(s?.toString() ?: "")
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+
+        bindVisible("")
+
+        AlertDialog.Builder(this)
+            .setTitle("Pick Sources to Add")
+            .setView(container)
+            .setPositiveButton("Add Selected") { _, _ ->
+                val chosen = candidates.filter { selectedUrls.contains(it.url) }
+                if (chosen.isEmpty()) {
+                    Toast.makeText(this, "No sites selected", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                val chosenArr = JSONArray()
+                for (c in chosen) {
+                    chosenArr.put(JSONObject().apply {
+                        put("name", c.name)
+                        put("url", c.url)
+                        put("category", c.category)
+                        put("description", c.description)
+                    })
+                }
+                val merged = JSONObject(
+                    RustBridge.mergeSources(allSourcesJson, chosenArr.toString())
+                )
+                allSourcesJson = merged.optJSONArray("sources")?.toString() ?: allSourcesJson
+                prefs.edit().putString("cached_sources_json", allSourcesJson).apply()
+                val added = merged.optInt("added_count", 0)
+                val total = merged.optInt("total_count", 0)
+                statusText.text = "Added +$added selected sources ($total total)"
+                refreshList()
+                Toast.makeText(
+                    this,
+                    "Added +$added sources from directory!",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun saveDirectoryBookmark(url: String) {
+        val arr = JSONArray(prefs.getString("saved_directories_json", "[]") ?: "[]")
+        val next = JSONArray()
+        next.put(url)
+        for (i in 0 until arr.length()) {
+            val u = arr.optString(i)
+            if (u.isNotBlank() && u != url && next.length() < 15) {
+                next.put(u)
+            }
+        }
+        prefs.edit().putString("saved_directories_json", next.toString()).apply()
+    }
+
+    private fun showSavedDirectoriesDialog() {
+        val arr = JSONArray(prefs.getString("saved_directories_json", "[]") ?: "[]")
+        if (arr.length() == 0) {
+            Toast.makeText(this, "No saved directories yet. Enter a URL and tap Pick or Go.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val items = Array(arr.length()) { i -> arr.optString(i) }
+        AlertDialog.Builder(this)
+            .setTitle("Saved Directories")
+            .setItems(items) { _, which ->
+                val chosenUrl = items[which]
+                directoryUrlInput.setText(chosenUrl)
+                AlertDialog.Builder(this)
+                    .setTitle(chosenUrl)
+                    .setItems(arrayOf("Open in WebView (Best for JS sites)", "Quick Scan & Pick")) { _, action ->
+                        if (action == 0) {
+                            currentSourceRootUrl = ""
+                            openUrlInWebView(chosenUrl)
+                        } else {
+                            fetchAndPickDirectory(chosenUrl)
+                        }
+                    }
+                    .show()
+            }
+            .setNeutralButton("Clear") { _, _ ->
+                prefs.edit().remove("saved_directories_json").apply()
+                Toast.makeText(this, "Saved directories cleared", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun openSource(source: MangaSource) {

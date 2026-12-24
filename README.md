@@ -2,18 +2,21 @@
 
 A lightweight Android app with a **Rust core** (`reqwest` + `scraper` + `serde` via JNI) and a native Android **WebView** interface.
 
-## What's New in v1.1
+## What's New in v1.2
 
-- **Custom App Icon:** Adaptive & round launcher icons bundled across all Android screen densities.
-- **Non-Destructive Directory Loading:** Loading a URL now **merges** new sources with your existing defaults and custom sites instead of replacing them (deduplicated in Rust).
-- **Import from WebView (JS-Rendered Sites):** Open any directory site in the built-in WebView and tap **Import** to extract links directly from the live rendered page into Rust.
-- **Rust Ad & Popup Blocker:** Blocks common ad/tracker/redirect hosts inside WebView (toggleable via **Shield** in the toolbar).
-- **Reading History & Resume:** Remembers the last chapter/page visited for each site and provides a **History** button to jump right back in.
-- **Reader Mode Tools:** Fullscreen immersive reading toggle and late-night screen dimmer.
-- **Category Filters & Source Management:** Filter by All / Saved / Official / Webtoon / Directory / Custom, and long-press any source card to edit, copy URL, or delete.
+- **Selective Directory Picker:** When you tap **Pick** on any directory URL (or **Pick** inside the WebView for JavaScript-rendered directories), MangaHub opens a searchable multi-select checklist so you can choose *only* the exact sites you want to add—without dumping unwanted links or overwriting your defaults.
+- **Saved Directory Bookmarks:** Save any directory URL you visit often so you can reopen or scan it in one tap.
+- **Smarter Rust Link Extraction:** Extracts names cleanly from link text, `aria-label`, `title`, `img[alt]`, and `data-url`/`data-href` attributes while skipping generic button labels like "Visit" or "Open".
+- **Build Fix:** Fixed the Kotlin string newline syntax error in `MainActivity.kt`.
+
+## How to Select & Add Sources from Any Directory Site
+
+1. Type any directory URL in the top bar.
+2. Tap **Pick** to fetch & pick directly in Rust—or tap **Go** to open the directory in the WebView (best for JavaScript-rendered sites), let it load, and tap **Pick** on the bottom toolbar.
+3. Search or scroll through the detected sites, check the ones you want, and tap **Add Selected**.
 
 ## Build the APK from Your Phone (GitHub Actions)
 
-1. Upload the unzipped files to your GitHub repo's `main` branch (replacing old files).
-2. Open the **Actions** tab and wait for **Build Android APK** to finish (~3–5 minutes).
+1. Upload the unzipped files to your GitHub repo's `main` branch.
+2. Open the **Actions** tab and wait for **Build Android APK** to finish.
 3. Download **`manga-hub-debug-apk`** from **Artifacts**, unzip, and install `app-debug.apk`.

@@ -182,16 +182,51 @@ fn is_blocked_ad_url(raw_url: &str) -> bool {
         .any(|d| h == *d || h.ends_with(&format!(".{}", d)))
 }
 
+fn is_generic_label(s: &str) -> bool {
+    let l = s.trim().to_lowercase();
+    matches!(
+        l.as_str(),
+        "" | "visit"
+            | "open"
+            | "link"
+            | "go"
+            | "site"
+            | "website"
+            | "here"
+            | "read"
+            | "view"
+            | "more"
+            | "details"
+            | "external"
+            | "official"
+    )
+}
+
+fn prettify_host(host: &str) -> String {
+    let first = host.split('.').next().unwrap_or(host);
+    let mut chars = first.chars();
+    match chars.next() {
+        Some(c) => format!("{}{}", c.to_uppercase(), chars.as_str()),
+        None => host.to_string(),
+    }
+}
+
 fn parse_html_directory(body: &str, base_url: &Url) -> Vec<MangaSource> {
     let document = Html::parse_document(body);
-    let link_selector = Selector::parse("a[href]").expect("valid selector");
+    let link_selector = Selector::parse("a[href], [data-url], [data-href]").expect("valid selector");
+    let img_selector = Selector::parse("img[alt]").expect("valid selector");
     let base_host = base_url.host_str().unwrap_or_default();
 
     let mut seen_hosts: HashSet<String> = HashSet::new();
     let mut results: Vec<MangaSource> = Vec::new();
 
     for element in document.select(&link_selector) {
-        let Some(href) = element.value().attr("href") else {
+        let href = element
+            .value()
+            .attr("href")
+            .or_else(|| element.value().attr("data-url"))
+            .or_else(|| element.value().attr("data-href"));
+        let Some(href) = href else {
             continue;
         };
         let Ok(resolved) = base_url.join(href.trim()) else {
@@ -220,27 +255,46 @@ fn parse_html_directory(body: &str, base_url: &Url) -> Vec<MangaSource> {
             .collect::<Vec<_>>()
             .join(" ");
 
-        let name = if raw_text.len() >= 2 && raw_text.len() <= 60 {
-            raw_text
-        } else {
-            normalized_host.clone()
-        };
-
+        let aria_label = element
+            .value()
+            .attr("aria-label")
+            .unwrap_or_default()
+            .trim()
+            .to_string();
         let title_attr = element
             .value()
             .attr("title")
             .unwrap_or_default()
             .trim()
             .to_string();
+        let img_alt = element
+            .select(&img_selector)
+            .next()
+            .and_then(|img| img.value().attr("alt"))
+            .unwrap_or_default()
+            .trim()
+            .to_string();
 
-        let description = if !title_attr.is_empty() && title_attr != name {
-            title_attr
+        let candidate_name = if raw_text.len() >= 2 && raw_text.len() <= 55 && !is_generic_label(&raw_text) {
+            raw_text
+        } else if aria_label.len() >= 2 && aria_label.len() <= 55 && !is_generic_label(&aria_label) {
+            aria_label
+        } else if title_attr.len() >= 2 && title_attr.len() <= 55 && !is_generic_label(&title_attr) {
+            title_attr.clone()
+        } else if img_alt.len() >= 2 && img_alt.len() <= 55 && !is_generic_label(&img_alt) {
+            img_alt
+        } else {
+            prettify_host(&normalized_host)
+        };
+
+        let description = if !title_attr.is_empty() && title_attr != candidate_name {
+            format!("{} • {}", normalized_host, title_attr)
         } else {
             normalized_host
         };
 
         results.push(MangaSource {
-            name,
+            name: candidate_name,
             url: resolved.to_string(),
             category: "Directory".to_string(),
             description,
@@ -331,7 +385,7 @@ fn fetch_sources_impl(raw_url: &str) -> FetchResponse {
     if html_sources.is_empty() {
         return FetchResponse {
             ok: false,
-            error: Some("No external links found in raw HTML. Tip: Open this URL in WebView and tap 'Import' to extract JS-rendered links!".into()),
+            error: Some("No links found in raw HTML (site may use JavaScript). Tap 'Go' to open it in WebView, then tap 'Pick'!".into()),
             sources: vec![],
         };
     }
@@ -373,7 +427,6 @@ fn merge_sources_impl(existing_json: &str, incoming_json: &str) -> MergeResponse
     let mut existing: Vec<MangaSource> = serde_json::from_str(existing_json).unwrap_or_default();
     let incoming: Vec<MangaSource> = serde_json::from_str(incoming_json).unwrap_or_default();
 
-    // Ensure defaults are always present if existing was somehow empty
     if existing.is_empty() {
         existing = starter_sources();
     }
