@@ -3,225 +3,403 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0F1117">
+    android:background="#0B0D13">
 
-    <!-- Directory View -->
+    <!-- Hidden off-screen WebView for JS-rendered directory scanning -->
+    <WebView
+        android:id="@+id/scannerWebView"
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:visibility="invisible" />
+
+    <!-- Main Tabbed Shell -->
     <LinearLayout
-        android:id="@+id/directoryContainer"
+        android:id="@+id/mainShell"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:padding="14dp">
+        android:orientation="vertical">
 
-        <!-- Header Bar -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingBottom="8dp">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="MangaHub"
-                android:textColor="#F1F5F9"
-                android:textSize="22sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/savedDirsButton"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="38dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="10dp"
-                android:text="Dirs"
-                android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/historyButton"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="38dp"
-                android:layout_marginStart="4dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="10dp"
-                android:text="History"
-                android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/restoreDefaultsButton"
-                style="?attr/borderlessButtonStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="38dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
-                android:text="Reset"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <!-- Directory URL Loader -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingBottom="8dp">
-
-            <EditText
-                android:id="@+id/directoryUrlInput"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_weight="1"
-                android:background="#1A1F2E"
-                android:hint="Directory URL (HTML or JSON)"
-                android:inputType="textUri"
-                android:paddingHorizontal="12dp"
-                android:singleLine="true"
-                android:textColor="#F1F5F9"
-                android:textColorHint="#7C8598"
-                android:textSize="14sp" />
-
-            <Button
-                android:id="@+id/fetchButton"
-                android:layout_width="wrap_content"
-                android:layout_height="44dp"
-                android:layout_marginStart="6dp"
-                android:minWidth="60dp"
-                android:paddingHorizontal="12dp"
-                android:text="Pick" />
-
-            <Button
-                android:id="@+id/openUrlDirectButton"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="44dp"
-                android:layout_marginStart="4dp"
-                android:minWidth="52dp"
-                android:paddingHorizontal="10dp"
-                android:text="Go" />
-        </LinearLayout>
-
-        <!-- Search Bar -->
-        <EditText
-            android:id="@+id/searchInput"
-            android:layout_width="match_parent"
-            android:layout_height="42dp"
-            android:layout_marginBottom="8dp"
-            android:background="#1A1F2E"
-            android:hint="Search sources by name, URL, or tag..."
-            android:inputType="text"
-            android:paddingHorizontal="12dp"
-            android:singleLine="true"
-            android:textColor="#F1F5F9"
-            android:textColorHint="#7C8598"
-            android:textSize="14sp" />
-
-        <!-- Category Filter Chips -->
-        <HorizontalScrollView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:scrollbars="none"
-            android:paddingBottom="6dp">
-
-            <com.google.android.material.chip.ChipGroup
-                android:id="@+id/categoryChipGroup"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                app:singleSelection="true"
-                app:selectionRequired="true">
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipAll"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="All" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipSaved"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Saved" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipOfficial"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Official" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipWebtoon"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Webtoon" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipDirectory"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Directory" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipCustom"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Custom" />
-            </com.google.android.material.chip.ChipGroup>
-        </HorizontalScrollView>
-
-        <TextView
-            android:id="@+id/statusText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingBottom="8dp"
-            android:text="Ready (Rust core loaded)"
-            android:textColor="#94A3B8"
-            android:textSize="12sp" />
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/sourcesRecyclerView"
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1" />
-    </LinearLayout>
+            android:layout_weight="1">
 
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/addSiteFab"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_margin="20dp"
-        android:contentDescription="Add custom site"
-        app:srcCompat="@android:drawable/ic_input_add" />
+            <!-- TAB 1: SOURCES -->
+            <LinearLayout
+                android:id="@+id/sourcesTab"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingTop="14dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingBottom="12dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="MangaHub"
+                            android:textColor="#F8FAFC"
+                            android:textSize="24sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/statusText"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Rust engine ready"
+                            android:textColor="#7DD3FC"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/savedDirsButton"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="12dp"
+                        android:text="Dirs"
+                        android:textSize="12sp"
+                        app:cornerRadius="12dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/restoreDefaultsButton"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="10dp"
+                        android:text="Reset"
+                        android:textColor="#94A3B8"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <!-- Smart Directory Scanner Bar -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingBottom="10dp">
+
+                    <EditText
+                        android:id="@+id/directoryUrlInput"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_input"
+                        android:hint="Paste directory URL (JS supported)..."
+                        android:inputType="textUri"
+                        android:paddingHorizontal="14dp"
+                        android:singleLine="true"
+                        android:textColor="#F1F5F9"
+                        android:textColorHint="#64748B"
+                        android:textSize="13sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/fetchButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="46dp"
+                        android:layout_marginStart="8dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="16dp"
+                        android:text="Pick"
+                        android:textStyle="bold"
+                        app:cornerRadius="14dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/openUrlDirectButton"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="46dp"
+                        android:layout_marginStart="6dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="12dp"
+                        android:text="Go"
+                        app:cornerRadius="14dp"
+                        app:strokeColor="#2A344B" />
+                </LinearLayout>
+
+                <!-- Search Sources -->
+                <EditText
+                    android:id="@+id/searchInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="42dp"
+                    android:layout_marginBottom="8dp"
+                    android:background="@drawable/bg_input"
+                    android:hint="Filter your sources..."
+                    android:inputType="text"
+                    android:paddingHorizontal="14dp"
+                    android:singleLine="true"
+                    android:textColor="#F1F5F9"
+                    android:textColorHint="#64748B"
+                    android:textSize="13sp" />
+
+                <!-- Category Filter Chips -->
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:scrollbars="none"
+                    android:paddingBottom="8dp">
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/categoryChipGroup"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipAll"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checked="true"
+                            android:text="All"
+                            app:chipCornerRadius="12dp" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipOfficial"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Official"
+                            app:chipCornerRadius="12dp" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipWebtoon"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Webtoon"
+                            app:chipCornerRadius="12dp" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipDirectory"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Directory"
+                            app:chipCornerRadius="12dp" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipCustom"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Custom"
+                            app:chipCornerRadius="12dp" />
+                    </com.google.android.material.chip.ChipGroup>
+                </HorizontalScrollView>
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/sourcesRecyclerView"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:clipToPadding="false"
+                    android:paddingBottom="80dp" />
+            </LinearLayout>
+
+            <!-- TAB 2: DISCOVER (Rust Jikan Manga API) -->
+            <LinearLayout
+                android:id="@+id/discoverTab"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingTop="14dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Discover Manga"
+                    android:textColor="#F8FAFC"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/discoverStatusText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingBottom="10dp"
+                    android:text="Powered by Rust + Jikan API"
+                    android:textColor="#7DD3FC"
+                    android:textSize="12sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingBottom="12dp">
+
+                    <EditText
+                        android:id="@+id/discoverSearchInput"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_input"
+                        android:hint="Search any manga title..."
+                        android:imeOptions="actionSearch"
+                        android:inputType="text"
+                        android:paddingHorizontal="14dp"
+                        android:singleLine="true"
+                        android:textColor="#F1F5F9"
+                        android:textColorHint="#64748B"
+                        android:textSize="13sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/discoverSearchButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="46dp"
+                        android:layout_marginStart="8dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="16dp"
+                        android:text="Search"
+                        app:cornerRadius="14dp" />
+                </LinearLayout>
+
+                <ProgressBar
+                    android:id="@+id/discoverProgress"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:padding="12dp"
+                    android:visibility="gone" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/discoverRecyclerView"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:clipToPadding="false"
+                    android:paddingBottom="16dp" />
+            </LinearLayout>
+
+            <!-- TAB 3: LIBRARY (Saved Sources + Reading History) -->
+            <LinearLayout
+                android:id="@+id/libraryTab"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingTop="14dp"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingBottom="10dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Library"
+                        android:textColor="#F8FAFC"
+                        android:textSize="24sp"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/clearHistoryButton"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:text="Clear History"
+                        android:textColor="#94A3B8"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingBottom="6dp"
+                    android:text="STARRED SOURCES"
+                    android:textColor="#64748B"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/savedSourcesRecyclerView"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingTop="10dp"
+                    android:paddingBottom="6dp"
+                    android:text="RECENTLY READ PAGES"
+                    android:textColor="#64748B"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <ListView
+                    android:id="@+id/historyListView"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:divider="#1E2536"
+                    android:dividerHeight="1dp" />
+            </LinearLayout>
+
+            <com.google.android.material.floatingactionbutton.FloatingActionButton
+                android:id="@+id/addSiteFab"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|end"
+                android:layout_margin="18dp"
+                android:contentDescription="Add custom site"
+                app:backgroundTint="#4FD1C5"
+                app:srcCompat="@android:drawable/ic_input_add"
+                app:tint="#07171A" />
+        </FrameLayout>
+
+        <!-- Modern Bottom Navigation -->
+        <com.google.android.material.bottomnavigation.BottomNavigationView
+            android:id="@+id/bottomNav"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#10141F"
+            app:itemActiveIndicatorStyle="@style/Widget.Material3.BottomNavigationView.ActiveIndicator"
+            app:menu="@menu/bottom_nav_menu" />
+    </LinearLayout>
 
     <!-- Embedded Interactive WebView -->
     <FrameLayout
         android:id="@+id/webContainer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:visibility="gone"
-        android:background="#0F1117">
+        android:background="#0B0D13"
+        android:visibility="gone">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:orientation="vertical">
 
-            <!-- Compact Top Web Bar -->
             <LinearLayout
                 android:id="@+id/webTopBar"
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:background="#151924"
+                android:layout_height="48dp"
+                android:background="#10141F"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingHorizontal="10dp">
@@ -234,8 +412,9 @@
                     android:ellipsize="end"
                     android:singleLine="true"
                     android:text="Loading..."
-                    android:textColor="#E2E8F0"
-                    android:textSize="13sp" />
+                    android:textColor="#F1F5F9"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
 
                 <Button
                     android:id="@+id/btnShield"
@@ -245,6 +424,7 @@
                     android:minWidth="0dp"
                     android:paddingHorizontal="8dp"
                     android:text="Shield: ON"
+                    android:textColor="#4FD1C5"
                     android:textSize="11sp" />
 
                 <Button
@@ -255,6 +435,7 @@
                     android:minWidth="0dp"
                     android:paddingHorizontal="8dp"
                     android:text="Dim"
+                    android:textColor="#CBD5E1"
                     android:textSize="11sp" />
 
                 <Button
@@ -265,6 +446,7 @@
                     android:minWidth="0dp"
                     android:paddingHorizontal="8dp"
                     android:text="Full"
+                    android:textColor="#CBD5E1"
                     android:textSize="11sp" />
             </LinearLayout>
 
@@ -282,12 +464,11 @@
                 android:layout_height="0dp"
                 android:layout_weight="1" />
 
-            <!-- Bottom Navigation Bar -->
             <LinearLayout
                 android:id="@+id/webBottomBar"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
-                android:background="#151924"
+                android:background="#10141F"
                 android:gravity="center"
                 android:orientation="horizontal"
                 android:paddingHorizontal="4dp">
@@ -300,6 +481,7 @@
                     android:layout_weight="1"
                     android:paddingHorizontal="2dp"
                     android:text="Back"
+                    android:textColor="#CBD5E1"
                     android:textSize="11sp" />
 
                 <Button
@@ -310,6 +492,7 @@
                     android:layout_weight="1"
                     android:paddingHorizontal="2dp"
                     android:text="Fwd"
+                    android:textColor="#CBD5E1"
                     android:textSize="11sp" />
 
                 <Button
@@ -320,6 +503,7 @@
                     android:layout_weight="1"
                     android:paddingHorizontal="2dp"
                     android:text="Reload"
+                    android:textColor="#CBD5E1"
                     android:textSize="11sp" />
 
                 <Button
@@ -330,7 +514,9 @@
                     android:layout_weight="1"
                     android:paddingHorizontal="2dp"
                     android:text="Pick"
-                    android:textSize="11sp" />
+                    android:textColor="#4FD1C5"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
 
                 <Button
                     android:id="@+id/btnExternal"
@@ -340,6 +526,7 @@
                     android:layout_weight="1"
                     android:paddingHorizontal="2dp"
                     android:text="Ext"
+                    android:textColor="#CBD5E1"
                     android:textSize="11sp" />
 
                 <Button
@@ -350,11 +537,11 @@
                     android:layout_weight="1"
                     android:paddingHorizontal="2dp"
                     android:text="Home"
+                    android:textColor="#CBD5E1"
                     android:textSize="11sp" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Night Dimmer Overlay -->
         <View
             android:id="@+id/dimOverlay"
             android:layout_width="match_parent"
@@ -364,16 +551,16 @@
             android:focusable="false"
             android:visibility="gone" />
 
-        <!-- Floating Exit Fullscreen Button -->
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnExitFullscreen"
             android:layout_width="wrap_content"
             android:layout_height="36dp"
             android:layout_gravity="top|end"
             android:layout_margin="12dp"
-            android:alpha="0.75"
+            android:alpha="0.8"
             android:text="Exit Full"
             android:textSize="11sp"
-            android:visibility="gone" />
+            android:visibility="gone"
+            app:cornerRadius="18dp" />
     </FrameLayout>
 </FrameLayout>

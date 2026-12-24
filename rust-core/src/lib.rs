@@ -3,6 +3,7 @@ use jni::sys::{jboolean, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 use scraper::{Html, Selector};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::HashSet;
 use std::time::Duration;
 use url::Url;
@@ -17,6 +18,18 @@ pub struct MangaSource {
     pub description: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiscoverManga {
+    pub mal_id: u64,
+    pub title: String,
+    pub image_url: String,
+    pub score: String,
+    pub chapters: String,
+    pub status: String,
+    pub synopsis: String,
+    pub url: String,
+}
+
 fn default_category() -> String {
     "Manga".to_string()
 }
@@ -26,6 +39,13 @@ struct FetchResponse {
     ok: bool,
     error: Option<String>,
     sources: Vec<MangaSource>,
+}
+
+#[derive(Debug, Serialize)]
+struct DiscoverResponse {
+    ok: bool,
+    error: Option<String>,
+    items: Vec<DiscoverManga>,
 }
 
 #[derive(Debug, Serialize)]
@@ -46,7 +66,7 @@ fn starter_sources() -> Vec<MangaSource> {
             name: "MANGA Plus by SHUEISHA".into(),
             url: "https://mangaplus.shueisha.co.jp/".into(),
             category: "Official".into(),
-            description: "Official simultaneous manga releases from Shueisha.".into(),
+            description: "Simultaneous official Shueisha chapters.".into(),
         },
         MangaSource {
             name: "WEBTOON".into(),
@@ -58,13 +78,13 @@ fn starter_sources() -> Vec<MangaSource> {
             name: "VIZ Manga".into(),
             url: "https://www.viz.com/read".into(),
             category: "Official".into(),
-            description: "Official Shonen Jump and VIZ Media catalog.".into(),
+            description: "Official Shonen Jump & VIZ library.".into(),
         },
         MangaSource {
             name: "Kodansha".into(),
             url: "https://kodansha.us/".into(),
             category: "Official".into(),
-            description: "Official Kodansha digital manga catalog.".into(),
+            description: "Official Kodansha digital catalog.".into(),
         },
         MangaSource {
             name: "Tapas".into(),
@@ -107,7 +127,7 @@ fn is_ignored_host(host: &str, base_host: &str) -> bool {
     let h = host.to_lowercase();
     let bh = base_host.trim_start_matches("www.").to_lowercase();
     let nh = h.trim_start_matches("www.");
-    if !bh.is_empty() && nh == bh {
+    if !bh.is_empty() && (nh == bh || nh.ends_with(&format!(".{}", bh))) {
         return true;
     }
     let ignored = [
@@ -115,20 +135,44 @@ fn is_ignored_host(host: &str, base_host: &str) -> bool {
         "discord.com",
         "twitter.com",
         "x.com",
+        "t.co",
+        "bsky.app",
+        "mastodon.social",
         "reddit.com",
         "github.com",
+        "githubusercontent.com",
         "youtube.com",
         "youtu.be",
         "instagram.com",
         "facebook.com",
+        "fb.com",
+        "tiktok.com",
+        "linkedin.com",
         "t.me",
+        "telegram.me",
         "patreon.com",
         "ko-fi.com",
         "buymeacoffee.com",
+        "paypal.com",
         "play.google.com",
         "apps.apple.com",
         "google.com",
+        "googleapis.com",
+        "gstatic.com",
+        "googletagmanager.com",
         "cloudflare.com",
+        "cdnjs.cloudflare.com",
+        "jsdelivr.net",
+        "unpkg.com",
+        "w3.org",
+        "schema.org",
+        "mozilla.org",
+        "gravatar.com",
+        "wp.com",
+        "imgur.com",
+        "disqus.com",
+        "vercel.app",
+        "netlify.app",
     ];
     ignored
         .iter()
@@ -199,7 +243,21 @@ fn is_generic_label(s: &str) -> bool {
             | "details"
             | "external"
             | "official"
+            | "home"
+            | "menu"
+            | "info"
+            | "click"
+            | "share"
     )
+}
+
+fn is_asset_path(path: &str) -> bool {
+    let p = path.to_lowercase();
+    let exts = [
+        ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".ico", ".css", ".js", ".woff",
+        ".woff2", ".ttf", ".json", ".xml", ".pdf", ".mp4",
+    ];
+    exts.iter().any(|e| p.ends_with(e))
 }
 
 fn prettify_host(host: &str) -> String {
@@ -233,6 +291,9 @@ fn parse_html_directory(body: &str, base_url: &Url) -> Vec<MangaSource> {
             continue;
         };
         if resolved.scheme() != "http" && resolved.scheme() != "https" {
+            continue;
+        }
+        if is_asset_path(resolved.path()) {
             continue;
         }
         let Some(host) = resolved.host_str() else {
@@ -275,17 +336,24 @@ fn parse_html_directory(body: &str, base_url: &Url) -> Vec<MangaSource> {
             .trim()
             .to_string();
 
-        let candidate_name = if raw_text.len() >= 2 && raw_text.len() <= 55 && !is_generic_label(&raw_text) {
-            raw_text
-        } else if aria_label.len() >= 2 && aria_label.len() <= 55 && !is_generic_label(&aria_label) {
-            aria_label
-        } else if title_attr.len() >= 2 && title_attr.len() <= 55 && !is_generic_label(&title_attr) {
-            title_attr.clone()
-        } else if img_alt.len() >= 2 && img_alt.len() <= 55 && !is_generic_label(&img_alt) {
-            img_alt
-        } else {
-            prettify_host(&normalized_host)
-        };
+        let candidate_name =
+            if raw_text.len() >= 2 && raw_text.len() <= 55 && !is_generic_label(&raw_text) {
+                raw_text
+            } else if aria_label.len() >= 2
+                && aria_label.len() <= 55
+                && !is_generic_label(&aria_label)
+            {
+                aria_label
+            } else if title_attr.len() >= 2
+                && title_attr.len() <= 55
+                && !is_generic_label(&title_attr)
+            {
+                title_attr.clone()
+            } else if img_alt.len() >= 2 && img_alt.len() <= 55 && !is_generic_label(&img_alt) {
+                img_alt
+            } else {
+                prettify_host(&normalized_host)
+            };
 
         let description = if !title_attr.is_empty() && title_attr != candidate_name {
             format!("{} • {}", normalized_host, title_attr)
@@ -353,11 +421,10 @@ fn fetch_sources_impl(raw_url: &str) -> FetchResponse {
         }
     };
 
-    let status = response.status();
-    if !status.is_success() {
+    if !response.status().is_success() {
         return FetchResponse {
             ok: false,
-            error: Some(format!("Server returned HTTP {}", status.as_u16())),
+            error: Some(format!("Server returned HTTP {}", response.status().as_u16())),
             sources: vec![],
         };
     }
@@ -382,17 +449,13 @@ fn fetch_sources_impl(raw_url: &str) -> FetchResponse {
     }
 
     let html_sources = parse_html_directory(&body, &parsed_url);
-    if html_sources.is_empty() {
-        return FetchResponse {
-            ok: false,
-            error: Some("No links found in raw HTML (site may use JavaScript). Tap 'Go' to open it in WebView, then tap 'Pick'!".into()),
-            sources: vec![],
-        };
-    }
-
     FetchResponse {
-        ok: true,
-        error: None,
+        ok: !html_sources.is_empty(),
+        error: if html_sources.is_empty() {
+            Some("No static links found".into())
+        } else {
+            None
+        },
         sources: html_sources,
     }
 }
@@ -412,7 +475,7 @@ fn extract_from_html_impl(html: &str, raw_base_url: &str) -> FetchResponse {
     if sources.is_empty() {
         return FetchResponse {
             ok: false,
-            error: Some("No external site links found on the current page.".into()),
+            error: Some("No external site links detected yet. Wait for the page to finish loading or scroll down, then tap Pick again.".into()),
             sources: vec![],
         };
     }
@@ -420,6 +483,129 @@ fn extract_from_html_impl(html: &str, raw_base_url: &str) -> FetchResponse {
         ok: true,
         error: None,
         sources,
+    }
+}
+
+fn fetch_discover_manga_impl(query: &str) -> DiscoverResponse {
+    let q = query.trim();
+    let api_url = if q.is_empty() {
+        "https://api.jikan.moe/v4/top/manga?limit=20&filter=bypopularity".to_string()
+    } else {
+        let mut u = Url::parse("https://api.jikan.moe/v4/manga").expect("valid base");
+        u.query_pairs_mut()
+            .append_pair("q", q)
+            .append_pair("limit", "20")
+            .append_pair("sfw", "true")
+            .append_pair("order_by", "members")
+            .append_pair("sort", "desc");
+        u.to_string()
+    };
+
+    let client = match reqwest::blocking::Client::builder()
+        .user_agent("MangaHub-Rust-Android/2.0")
+        .timeout(Duration::from_secs(15))
+        .build()
+    {
+        Ok(c) => c,
+        Err(e) => {
+            return DiscoverResponse {
+                ok: false,
+                error: Some(format!("Client error: {}", e)),
+                items: vec![],
+            };
+        }
+    };
+
+    let resp = match client.get(&api_url).send() {
+        Ok(r) => r,
+        Err(e) => {
+            return DiscoverResponse {
+                ok: false,
+                error: Some(format!("Network error: {}", e)),
+                items: vec![],
+            };
+        }
+    };
+
+    if !resp.status().is_success() {
+        return DiscoverResponse {
+            ok: false,
+            error: Some(format!("API HTTP {}", resp.status().as_u16())),
+            items: vec![],
+        };
+    }
+
+    let json_val: Value = match resp.json() {
+        Ok(v) => v,
+        Err(e) => {
+            return DiscoverResponse {
+                ok: false,
+                error: Some(format!("JSON parse error: {}", e)),
+                items: vec![],
+            };
+        }
+    };
+
+    let mut items = Vec::new();
+    if let Some(arr) = json_val.get("data").and_then(|d| d.as_array()) {
+        for entry in arr {
+            let mal_id = entry.get("mal_id").and_then(|v| v.as_u64()).unwrap_or(0);
+            let title = entry
+                .get("title_english")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .or_else(|| entry.get("title").and_then(|v| v.as_str()))
+                .unwrap_or("Untitled")
+                .to_string();
+            let image_url = entry
+                .pointer("/images/jpg/large_image_url")
+                .or_else(|| entry.pointer("/images/jpg/image_url"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let score = entry
+                .get("score")
+                .and_then(|v| v.as_f64())
+                .map(|s| format!("★ {:.2}", s))
+                .unwrap_or_else(|| "★ N/A".into());
+            let chapters = entry
+                .get("chapters")
+                .and_then(|v| v.as_u64())
+                .map(|c| format!("{} ch", c))
+                .unwrap_or_else(|| "Ongoing".into());
+            let status = entry
+                .get("status")
+                .and_then(|v| v.as_str())
+                .unwrap_or("Unknown")
+                .to_string();
+            let synopsis = entry
+                .get("synopsis")
+                .and_then(|v| v.as_str())
+                .unwrap_or("No synopsis available.")
+                .to_string();
+            let url = entry
+                .get("url")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+
+            items.push(DiscoverManga {
+                mal_id,
+                title,
+                image_url,
+                score,
+                chapters,
+                status,
+                synopsis,
+                url,
+            });
+        }
+    }
+
+    DiscoverResponse {
+        ok: true,
+        error: None,
+        items,
     }
 }
 
@@ -511,6 +697,21 @@ pub extern "system" fn Java_com_mangahub_app_RustBridge_extractFromHtml<'local>(
     let resp = extract_from_html_impl(&html_str, &url_str);
     let json = serde_json::to_string(&resp)
         .unwrap_or_else(|_| r#"{"ok":false,"error":"Serialization error","sources":[]}"#.into());
+    env.new_string(json)
+        .expect("couldn't create java string")
+        .into_raw()
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mangahub_app_RustBridge_fetchDiscoverManga<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    query: JString<'local>,
+) -> jstring {
+    let q: String = env.get_string(&query).map(|s| s.into()).unwrap_or_default();
+    let resp = fetch_discover_manga_impl(&q);
+    let json = serde_json::to_string(&resp)
+        .unwrap_or_else(|_| r#"{"ok":false,"error":"Serialization error","items":[]}"#.into());
     env.new_string(json)
         .expect("couldn't create java string")
         .into_raw()

@@ -43,6 +43,8 @@ class SourceAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val item = items[position]
+        val initial = item.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "M"
+        holder.avatar.text = initial
         holder.name.text = item.name
         holder.desc.text = item.description.ifBlank { item.url }
         holder.category.text = item.category
@@ -61,6 +63,7 @@ class SourceAdapter(
     override fun getItemCount(): Int = items.size
 
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
+        val avatar: TextView = view.findViewById(R.id.sourceAvatar)
         val name: TextView = view.findViewById(R.id.sourceName)
         val desc: TextView = view.findViewById(R.id.sourceDesc)
         val category: TextView = view.findViewById(R.id.sourceCategory)

@@ -1,22 +1,15 @@
-# MangaHub (Rust + Android)
+# MangaHub v2.0 (Rust + Android)
 
-A lightweight Android app with a **Rust core** (`reqwest` + `scraper` + `serde` via JNI) and a native Android **WebView** interface.
+A redesigned Android manga hub powered by a **Rust core** (`reqwest` + `scraper` + `serde` via JNI) with a modern dark UI, native manga API discovery, and JS-aware directory scanning.
 
-## What's New in v1.2
+## What's New in v2.0
 
-- **Selective Directory Picker:** When you tap **Pick** on any directory URL (or **Pick** inside the WebView for JavaScript-rendered directories), MangaHub opens a searchable multi-select checklist so you can choose *only* the exact sites you want to add—without dumping unwanted links or overwriting your defaults.
-- **Saved Directory Bookmarks:** Save any directory URL you visit often so you can reopen or scan it in one tap.
-- **Smarter Rust Link Extraction:** Extracts names cleanly from link text, `aria-label`, `title`, `img[alt]`, and `data-url`/`data-href` attributes while skipping generic button labels like "Visit" or "Open".
-- **Build Fix:** Fixed the Kotlin string newline syntax error in `MainActivity.kt`.
+- **JS-Aware Directory Scanner (`Pick`):** Tapping **Pick** now renders the directory URL in an off-screen JavaScript-enabled WebView before sending the live DOM to Rust—so React/Next.js/Vue directory sites return their real list of sites instead of 1 static social/footer link.
+- **Strict Junk & Social Filtering in Rust:** Filters out `t.co`, `twitter.com`, `x.com`, CDNs, font hosts, analytics, and social links automatically.
+- **Native Rust Manga Discovery API (`Discover` tab):** Connects directly from Rust to the public **Jikan / MyAnimeList API** to browse trending manga and search titles with cover art, ratings, chapters, and synopses—tap any title to open a search for it on any of your added sources.
+- **Full UI Overhaul:** Deep obsidian & teal-cyan theme matching your app icon, rounded cards with subtle borders, colored site monogram badges, a 3-tab bottom navigation bar (**Sources**, **Discover**, **Library**), and unified button styling.
 
-## How to Select & Add Sources from Any Directory Site
+## Build the APK on GitHub Actions
 
-1. Type any directory URL in the top bar.
-2. Tap **Pick** to fetch & pick directly in Rust—or tap **Go** to open the directory in the WebView (best for JavaScript-rendered sites), let it load, and tap **Pick** on the bottom toolbar.
-3. Search or scroll through the detected sites, check the ones you want, and tap **Add Selected**.
-
-## Build the APK from Your Phone (GitHub Actions)
-
-1. Upload the unzipped files to your GitHub repo's `main` branch.
-2. Open the **Actions** tab and wait for **Build Android APK** to finish.
-3. Download **`manga-hub-debug-apk`** from **Artifacts**, unzip, and install `app-debug.apk`.
+1. Replace the files in your repo's `main` branch with the contents of this archive.
+2. Open the **Actions** tab and download **`manga-hub-debug-apk`** once **Build Android APK** completes.

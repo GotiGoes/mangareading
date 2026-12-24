@@ -7,9 +7,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -28,6 +31,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import kotlinx.coroutines.CoroutineScope
@@ -40,62 +44,95 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.ByteArrayInputStream
+import java.net.URLEncoder
 
 class MainActivity : AppCompatActivity() {
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("mangahub_prefs", MODE_PRIVATE) }
 
-    private lateinit var directoryContainer: View
+    private lateinit var mainShell: View
+    private lateinit var sourcesTab: View
+    private lateinit var discoverTab: View
+    private lateinit var libraryTab: View
+    private lateinit var bottomNav: BottomNavigationView
+
     private lateinit var webContainer: View
     private lateinit var webTopBar: View
     private lateinit var webBottomBar: View
     private lateinit var dimOverlay: View
     private lateinit var btnExitFullscreen: Button
     private lateinit var addSiteFab: FloatingActionButton
+
     private lateinit var directoryUrlInput: EditText
     private lateinit var fetchButton: Button
     private lateinit var openUrlDirectButton: Button
     private lateinit var searchInput: EditText
     private lateinit var categoryChipGroup: ChipGroup
     private lateinit var statusText: TextView
+
+    private lateinit var discoverSearchInput: EditText
+    private lateinit var discoverStatusText: TextView
+    private lateinit var discoverProgress: ProgressBar
+
+    private lateinit var historyListView: ListView
     private lateinit var webTitleText: TextView
     private lateinit var btnShield: Button
     private lateinit var btnDim: Button
     private lateinit var webView: WebView
+    private lateinit var scannerWebView: WebView
     private lateinit var webProgress: ProgressBar
+
     private lateinit var adapter: SourceAdapter
+    private lateinit var savedAdapter: SourceAdapter
+    private lateinit var discoverAdapter: DiscoverAdapter
 
     private var allSourcesJson: String = "[]"
     private var selectedCategory: String = "All"
-    private var showFavoritesOnly: Boolean = false
     private var currentSourceRootUrl: String = ""
     private var currentWebUrl: String = ""
     private var adBlockEnabled: Boolean = true
     private var dimEnabled: Boolean = false
     private var fullscreenEnabled: Boolean = false
+    private var discoverLoadedOnce: Boolean = false
+    private var pendingScanUrl: String? = null
+    private var pendingScanRunnable: Runnable? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        directoryContainer = findViewById(R.id.directoryContainer)
+        mainShell = findViewById(R.id.mainShell)
+        sourcesTab = findViewById(R.id.sourcesTab)
+        discoverTab = findViewById(R.id.discoverTab)
+        libraryTab = findViewById(R.id.libraryTab)
+        bottomNav = findViewById(R.id.bottomNav)
+
         webContainer = findViewById(R.id.webContainer)
         webTopBar = findViewById(R.id.webTopBar)
         webBottomBar = findViewById(R.id.webBottomBar)
         dimOverlay = findViewById(R.id.dimOverlay)
         btnExitFullscreen = findViewById(R.id.btnExitFullscreen)
         addSiteFab = findViewById(R.id.addSiteFab)
+
         directoryUrlInput = findViewById(R.id.directoryUrlInput)
         fetchButton = findViewById(R.id.fetchButton)
         openUrlDirectButton = findViewById(R.id.openUrlDirectButton)
         searchInput = findViewById(R.id.searchInput)
         categoryChipGroup = findViewById(R.id.categoryChipGroup)
         statusText = findViewById(R.id.statusText)
+
+        discoverSearchInput = findViewById(R.id.discoverSearchInput)
+        discoverStatusText = findViewById(R.id.discoverStatusText)
+        discoverProgress = findViewById(R.id.discoverProgress)
+        historyListView = findViewById(R.id.historyListView)
+
         webTitleText = findViewById(R.id.webTitleText)
         btnShield = findViewById(R.id.btnShield)
         btnDim = findViewById(R.id.btnDim)
         webView = findViewById(R.id.siteWebView)
+        scannerWebView = findViewById(R.id.scannerWebView)
         webProgress = findViewById(R.id.webProgress)
 
         adBlockEnabled = prefs.getBoolean("ad_block_enabled", true)
@@ -105,13 +142,30 @@ class MainActivity : AppCompatActivity() {
             onLongPress = { source -> showSourceOptionsDialog(source) },
             onToggleFavorite = { source -> toggleFavorite(source.url) }
         )
+        savedAdapter = SourceAdapter(
+            onOpen = { source -> openSource(source) },
+            onLongPress = { source -> showSourceOptionsDialog(source) },
+            onToggleFavorite = { source -> toggleFavorite(source.url) }
+        )
+        discoverAdapter = DiscoverAdapter { manga -> showMangaDetailDialog(manga) }
 
-        val recyclerView = findViewById<RecyclerView>(R.id.sourcesRecyclerView)
-        recyclerView.layoutManager = LinearLayoutManager(this)
-        recyclerView.adapter = adapter
+        findViewById<RecyclerView>(R.id.sourcesRecyclerView).apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = this@MainActivity.adapter
+        }
+        findViewById<RecyclerView>(R.id.savedSourcesRecyclerView).apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = this@MainActivity.savedAdapter
+        }
+        findViewById<RecyclerView>(R.id.discoverRecyclerView).apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = this@MainActivity.discoverAdapter
+        }
 
         setupWebView()
+        setupScannerWebView()
         setupControls()
+        setupBottomNav()
 
         directoryUrlInput.setText(prefs.getString("last_directory_url", ""))
 
@@ -125,6 +179,7 @@ class MainActivity : AppCompatActivity() {
         }
         prefs.edit().putString("cached_sources_json", allSourcesJson).apply()
         refreshList()
+        refreshLibrary()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -145,9 +200,53 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        pendingScanRunnable?.let { mainHandler.removeCallbacks(it) }
         scope.cancel()
         webView.destroy()
+        scannerWebView.destroy()
         super.onDestroy()
+    }
+
+    private fun setupBottomNav() {
+        bottomNav.setOnItemSelectedListener { item ->
+            sourcesTab.visibility = if (item.itemId == R.id.nav_sources) View.VISIBLE else View.GONE
+            discoverTab.visibility = if (item.itemId == R.id.nav_discover) View.VISIBLE else View.GONE
+            libraryTab.visibility = if (item.itemId == R.id.nav_library) View.VISIBLE else View.GONE
+            addSiteFab.visibility = if (item.itemId == R.id.nav_sources) View.VISIBLE else View.GONE
+
+            if (item.itemId == R.id.nav_discover && !discoverLoadedOnce) {
+                discoverLoadedOnce = true
+                loadDiscoverManga("")
+            } else if (item.itemId == R.id.nav_library) {
+                refreshLibrary()
+            }
+            true
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupScannerWebView() {
+        scannerWebView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            loadsImagesAutomatically = false
+            blockNetworkImage = true
+        }
+        scannerWebView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                val target = pendingScanUrl ?: return
+                val actualUrl = url ?: target
+                pendingScanRunnable?.let { mainHandler.removeCallbacks(it) }
+                val r = Runnable {
+                    if (pendingScanUrl == null) return@Runnable
+                    pendingScanUrl = null
+                    extractFromJsWebView(scannerWebView, actualUrl)
+                }
+                pendingScanRunnable = r
+                // Wait briefly for JS SPA frameworks (React/Vue/Next.js) to hydrate cards
+                mainHandler.postDelayed(r, 2200)
+            }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -231,7 +330,14 @@ class MainActivity : AppCompatActivity() {
             if (webView.canGoForward()) webView.goForward()
         }
         findViewById<Button>(R.id.btnReload).setOnClickListener { webView.reload() }
-        findViewById<Button>(R.id.btnImportPage).setOnClickListener { pickLinksFromWebView() }
+        findViewById<Button>(R.id.btnImportPage).setOnClickListener {
+            if (currentWebUrl.isBlank()) {
+                Toast.makeText(this, "Wait for page to finish loading", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Scanning live page with Rust...", Toast.LENGTH_SHORT).show()
+                extractFromJsWebView(webView, currentWebUrl)
+            }
+        }
         findViewById<Button>(R.id.btnHome).setOnClickListener { closeWebView() }
         findViewById<Button>(R.id.btnExternal).setOnClickListener {
             if (currentWebUrl.isNotBlank()) {
@@ -261,7 +367,7 @@ class MainActivity : AppCompatActivity() {
             val normalized = normalizeUrl(url)
             prefs.edit().putString("last_directory_url", normalized).apply()
             saveDirectoryBookmark(normalized)
-            fetchAndPickDirectory(normalized)
+            startSmartJsScan(normalized)
         }
 
         openUrlDirectButton.setOnClickListener {
@@ -278,7 +384,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.savedDirsButton).setOnClickListener { showSavedDirectoriesDialog() }
-        findViewById<Button>(R.id.historyButton).setOnClickListener { showHistoryDialog() }
 
         findViewById<Button>(R.id.restoreDefaultsButton).setOnClickListener {
             AlertDialog.Builder(this)
@@ -304,7 +409,6 @@ class MainActivity : AppCompatActivity() {
 
         categoryChipGroup.setOnCheckedStateChangeListener { _, checkedIds ->
             val id = checkedIds.firstOrNull() ?: R.id.chipAll
-            showFavoritesOnly = (id == R.id.chipSaved)
             selectedCategory = when (id) {
                 R.id.chipOfficial -> "Official"
                 R.id.chipWebtoon -> "Webtoon"
@@ -313,6 +417,24 @@ class MainActivity : AppCompatActivity() {
                 else -> "All"
             }
             refreshList()
+        }
+
+        findViewById<Button>(R.id.discoverSearchButton).setOnClickListener {
+            loadDiscoverManga(discoverSearchInput.text.toString())
+        }
+        discoverSearchInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                loadDiscoverManga(discoverSearchInput.text.toString())
+                true
+            } else {
+                false
+            }
+        }
+
+        findViewById<Button>(R.id.clearHistoryButton).setOnClickListener {
+            prefs.edit().remove("reading_history_json").apply()
+            refreshLibrary()
+            Toast.makeText(this, "History cleared", Toast.LENGTH_SHORT).show()
         }
 
         addSiteFab.setOnClickListener { showAddOrEditSiteDialog(null) }
@@ -327,53 +449,43 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun fetchAndPickDirectory(url: String) {
-        statusText.text = "Scanning directory via Rust..."
+    private fun startSmartJsScan(url: String) {
+        statusText.text = "Rendering JS & scanning directory..."
         fetchButton.isEnabled = false
 
-        scope.launch {
-            val rawResponse = withContext(Dispatchers.IO) {
-                RustBridge.fetchSources(url)
+        // If it looks like a JSON feed, use direct Rust HTTP first
+        if (url.endsWith(".json", ignoreCase = true)) {
+            scope.launch {
+                val raw = withContext(Dispatchers.IO) { RustBridge.fetchSources(url) }
+                fetchButton.isEnabled = true
+                val obj = JSONObject(raw)
+                if (obj.optBoolean("ok", false)) {
+                    val candidates = parseSources((obj.optJSONArray("sources") ?: JSONArray()).toString())
+                    statusText.text = "Found ${candidates.size} sites"
+                    showSourcePickerDialog(candidates)
+                } else {
+                    statusText.text = obj.optString("error", "JSON scan failed")
+                }
             }
-            fetchButton.isEnabled = true
-
-            val obj = JSONObject(rawResponse)
-            if (obj.optBoolean("ok", false)) {
-                val fetchedArray = obj.optJSONArray("sources") ?: JSONArray()
-                val candidates = parseSources(fetchedArray.toString())
-                statusText.text = "Found ${candidates.size} sites — select the ones to add"
-                showSourcePickerDialog(candidates, url)
-            } else {
-                val err = obj.optString("error", "Unknown error")
-                statusText.text = "Scan note: $err"
-                AlertDialog.Builder(this@MainActivity)
-                    .setTitle("Open in WebView Instead?")
-                    .setMessage("$err\n\nWould you like to open this directory in the WebView so you can tap 'Pick' once it finishes loading?")
-                    .setPositiveButton("Open in WebView") { _, _ ->
-                        currentSourceRootUrl = ""
-                        openUrlInWebView(url)
-                    }
-                    .setNegativeButton("Close", null)
-                    .show()
-            }
-        }
-    }
-
-    private fun pickLinksFromWebView() {
-        val pageUrl = currentWebUrl
-        if (pageUrl.isBlank()) {
-            Toast.makeText(this, "Wait for page to finish loading", Toast.LENGTH_SHORT).show()
             return
         }
-        Toast.makeText(this, "Scanning page links with Rust...", Toast.LENGTH_SHORT).show()
-        webView.evaluateJavascript("document.documentElement.outerHTML") { rawResult ->
+
+        // Load in hidden JS-enabled WebView so SPA/React/Vue directories render all their links
+        pendingScanUrl = url
+        scannerWebView.loadUrl(url)
+    }
+
+    private fun extractFromJsWebView(targetWebView: WebView, pageUrl: String) {
+        targetWebView.evaluateJavascript("document.documentElement.outerHTML") { rawResult ->
+            fetchButton.isEnabled = true
             val html = try {
                 JSONTokener(rawResult).nextValue() as? String ?: ""
             } catch (_: Exception) {
                 ""
             }
             if (html.isBlank()) {
-                Toast.makeText(this, "Could not read page HTML", Toast.LENGTH_SHORT).show()
+                statusText.text = "Could not read page DOM"
+                Toast.makeText(this, "Could not read page HTML. Try 'Go' and tap 'Pick'.", Toast.LENGTH_LONG).show()
                 return@evaluateJavascript
             }
             scope.launch {
@@ -384,16 +496,99 @@ class MainActivity : AppCompatActivity() {
                 if (obj.optBoolean("ok", false)) {
                     val arr = obj.optJSONArray("sources") ?: JSONArray()
                     val candidates = parseSources(arr.toString())
-                    showSourcePickerDialog(candidates, pageUrl)
+                    statusText.text = "Found ${candidates.size} sites — pick the ones to add"
+                    showSourcePickerDialog(candidates)
                 } else {
-                    val err = obj.optString("error", "No links found")
-                    Toast.makeText(this@MainActivity, err, Toast.LENGTH_LONG).show()
+                    val err = obj.optString("error", "No sites found")
+                    statusText.text = "Scan note: open with 'Go' then tap 'Pick'"
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Page Needs Interactive Load")
+                        .setMessage("$err\n\nSome sites require you to scroll or pass a check first. Open it in the main WebView and tap 'Pick' on the bottom bar once the list appears?")
+                        .setPositiveButton("Open in WebView") { _, _ ->
+                            currentSourceRootUrl = ""
+                            openUrlInWebView(pageUrl)
+                        }
+                        .setNegativeButton("Close", null)
+                        .show()
                 }
             }
         }
     }
 
-    private fun showSourcePickerDialog(candidates: List<MangaSource>, fromUrl: String) {
+    private fun loadDiscoverManga(query: String) {
+        discoverProgress.visibility = View.VISIBLE
+        discoverStatusText.text = if (query.isBlank()) "Loading trending manga via Rust..." else "Searching \"$query\"..."
+        scope.launch {
+            val raw = withContext(Dispatchers.IO) { RustBridge.fetchDiscoverManga(query) }
+            discoverProgress.visibility = View.GONE
+            val obj = JSONObject(raw)
+            if (obj.optBoolean("ok", false)) {
+                val arr = obj.optJSONArray("items") ?: JSONArray()
+                val items = mutableListOf<DiscoverManga>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    items.add(
+                        DiscoverManga(
+                            malId = o.optLong("mal_id"),
+                            title = o.optString("title"),
+                            imageUrl = o.optString("image_url"),
+                            score = o.optString("score"),
+                            chapters = o.optString("chapters"),
+                            status = o.optString("status"),
+                            synopsis = o.optString("synopsis"),
+                            url = o.optString("url")
+                        )
+                    )
+                }
+                discoverAdapter.submit(items)
+                discoverStatusText.text = "Showing ${items.size} titles (tap any to read on your sources)"
+            } else {
+                val err = obj.optString("error", "Failed to load")
+                discoverStatusText.text = "API error: $err"
+                Toast.makeText(this@MainActivity, err, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun showMangaDetailDialog(manga: DiscoverManga) {
+        AlertDialog.Builder(this)
+            .setTitle(manga.title)
+            .setMessage("${manga.score}  •  ${manga.chapters}  •  ${manga.status}\n\n${manga.synopsis}")
+            .setPositiveButton("Search on a Source") { _, _ ->
+                showPickSourceForTitleDialog(manga.title)
+            }
+            .setNeutralButton("Open MAL Info") { _, _ ->
+                if (manga.url.isNotBlank()) {
+                    currentSourceRootUrl = ""
+                    openUrlInWebView(manga.url)
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showPickSourceForTitleDialog(title: String) {
+        val sources = parseSources(allSourcesJson)
+        if (sources.isEmpty()) {
+            Toast.makeText(this, "Add a source first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val names = sources.map { it.name }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Read \"$title\" on...")
+            .setItems(names) { _, which ->
+                val src = sources[which]
+                val encoded = URLEncoder.encode(title, "UTF-8")
+                val host = Uri.parse(src.url).host ?: ""
+                val searchUrl = "https://duckduckgo.com/?q=site:$host+$encoded"
+                currentSourceRootUrl = src.url
+                openUrlInWebView(searchUrl)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showSourcePickerDialog(candidates: List<MangaSource>) {
         if (candidates.isEmpty()) {
             Toast.makeText(this, "No sites found to pick", Toast.LENGTH_SHORT).show()
             return
@@ -493,7 +688,7 @@ class MainActivity : AppCompatActivity() {
         bindVisible("")
 
         AlertDialog.Builder(this)
-            .setTitle("Pick Sources to Add")
+            .setTitle("Pick Sources (${candidates.size} found)")
             .setView(container)
             .setPositiveButton("Add Selected") { _, _ ->
                 val chosen = candidates.filter { selectedUrls.contains(it.url) }
@@ -517,13 +712,9 @@ class MainActivity : AppCompatActivity() {
                 prefs.edit().putString("cached_sources_json", allSourcesJson).apply()
                 val added = merged.optInt("added_count", 0)
                 val total = merged.optInt("total_count", 0)
-                statusText.text = "Added +$added selected sources ($total total)"
+                statusText.text = "Added +$added sources ($total total)"
                 refreshList()
-                Toast.makeText(
-                    this,
-                    "Added +$added sources from directory!",
-                    Toast.LENGTH_SHORT
-                ).show()
+                Toast.makeText(this, "Added +$added sources!", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -545,7 +736,7 @@ class MainActivity : AppCompatActivity() {
     private fun showSavedDirectoriesDialog() {
         val arr = JSONArray(prefs.getString("saved_directories_json", "[]") ?: "[]")
         if (arr.length() == 0) {
-            Toast.makeText(this, "No saved directories yet. Enter a URL and tap Pick or Go.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "No saved directories yet.", Toast.LENGTH_SHORT).show()
             return
         }
         val items = Array(arr.length()) { i -> arr.optString(i) }
@@ -556,12 +747,12 @@ class MainActivity : AppCompatActivity() {
                 directoryUrlInput.setText(chosenUrl)
                 AlertDialog.Builder(this)
                     .setTitle(chosenUrl)
-                    .setItems(arrayOf("Open in WebView (Best for JS sites)", "Quick Scan & Pick")) { _, action ->
+                    .setItems(arrayOf("Smart Scan & Pick", "Open in WebView")) { _, action ->
                         if (action == 0) {
+                            startSmartJsScan(chosenUrl)
+                        } else {
                             currentSourceRootUrl = ""
                             openUrlInWebView(chosenUrl)
-                        } else {
-                            fetchAndPickDirectory(chosenUrl)
                         }
                     }
                     .show()
@@ -584,8 +775,7 @@ class MainActivity : AppCompatActivity() {
     private fun openUrlInWebView(url: String) {
         currentWebUrl = url
         webTitleText.text = url
-        directoryContainer.visibility = View.GONE
-        addSiteFab.visibility = View.GONE
+        mainShell.visibility = View.GONE
         webContainer.visibility = View.VISIBLE
         webView.loadUrl(url)
     }
@@ -593,9 +783,9 @@ class MainActivity : AppCompatActivity() {
     private fun closeWebView() {
         setFullscreen(false)
         webContainer.visibility = View.GONE
-        directoryContainer.visibility = View.VISIBLE
-        addSiteFab.visibility = View.VISIBLE
+        mainShell.visibility = View.VISIBLE
         refreshList()
+        refreshLibrary()
     }
 
     private fun showSourceOptionsDialog(source: MangaSource) {
@@ -637,6 +827,7 @@ class MainActivity : AppCompatActivity() {
         allSourcesJson = next.toString()
         prefs.edit().putString("cached_sources_json", allSourcesJson).apply()
         refreshList()
+        refreshLibrary()
     }
 
     private fun showAddOrEditSiteDialog(existing: MangaSource?) {
@@ -713,29 +904,25 @@ class MainActivity : AppCompatActivity() {
         prefs.edit().putString("reading_history_json", next.toString()).apply()
     }
 
-    private fun showHistoryDialog() {
+    private fun refreshLibrary() {
+        val favs = getFavorites()
+        val resumeMap = getResumeMap()
+        val savedList = parseSources(allSourcesJson).filter { favs.contains(it.url) }
+        savedAdapter.submit(savedList, favs, resumeMap)
+
         val arr = JSONArray(prefs.getString("reading_history_json", "[]") ?: "[]")
-        if (arr.length() == 0) {
-            Toast.makeText(this, "No reading history yet", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val labels = Array(arr.length()) { i ->
+        val labels = mutableListOf<String>()
+        val urls = mutableListOf<String>()
+        for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            "${o.optString("title")}\n${o.optString("url")}"
+            labels.add("${o.optString("title")}\n${o.optString("url")}")
+            urls.add(o.optString("url"))
         }
-        AlertDialog.Builder(this)
-            .setTitle("Recent Pages")
-            .setItems(labels) { _, which ->
-                val target = arr.getJSONObject(which).optString("url")
-                currentSourceRootUrl = ""
-                openUrlInWebView(target)
-            }
-            .setNeutralButton("Clear") { _, _ ->
-                prefs.edit().remove("reading_history_json").apply()
-                Toast.makeText(this, "History cleared", Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("Close", null)
-            .show()
+        historyListView.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, labels)
+        historyListView.setOnItemClickListener { _, _, pos, _ ->
+            currentSourceRootUrl = ""
+            openUrlInWebView(urls[pos])
+        }
     }
 
     private fun saveResumeUrl(rootUrl: String, lastUrl: String) {
@@ -764,6 +951,7 @@ class MainActivity : AppCompatActivity() {
         if (!favs.add(url)) favs.remove(url)
         prefs.edit().putStringSet("favorite_urls", favs).apply()
         refreshList()
+        refreshLibrary()
     }
 
     private fun refreshList() {
@@ -771,12 +959,10 @@ class MainActivity : AppCompatActivity() {
         val filteredJson = RustBridge.filterSources(allSourcesJson, query, selectedCategory)
         val favs = getFavorites()
         val resumeMap = getResumeMap()
-        val parsed = parseSources(filteredJson).let { list ->
-            if (showFavoritesOnly) list.filter { favs.contains(it.url) } else list
-        }
+        val parsed = parseSources(filteredJson)
         adapter.submit(parsed, favs, resumeMap)
-        if (statusText.text.startsWith("Ready")) {
-            statusText.text = "Showing ${parsed.size} sources (Rust core active)"
+        if (statusText.text.startsWith("Rust engine") || statusText.text.startsWith("Showing")) {
+            statusText.text = "${parsed.size} sources ready"
         }
     }
 

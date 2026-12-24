@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.MangaHub" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">#5DA9B8</item>
-        <item name="colorOnPrimary">#0B1220</item>
-        <item name="android:statusBarColor">#0F1117</item>
-        <item name="android:navigationBarColor">#0F1117</item>
+        <item name="colorPrimary">#4FD1C5</item>
+        <item name="colorOnPrimary">#07171A</item>
+        <item name="colorSecondary">#38B2AC</item>
+        <item name="colorSecondaryContainer">#193A40</item>
+        <item name="colorOnSecondaryContainer">#B2F5EA</item>
+        <item name="colorSurface">#0B0D13</item>
+        <item name="colorSurfaceVariant">#141824</item>
+        <item name="android:windowBackground">#0B0D13</item>
+        <item name="android:statusBarColor">#0B0D13</item>
+        <item name="android:navigationBarColor">#10141F</item>
     </style>
 </resources>

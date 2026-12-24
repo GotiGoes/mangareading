@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_sources"
+        android:icon="@android:drawable/ic_menu_compass"
+        android:title="Sources" />
+    <item
+        android:id="@+id/nav_discover"
+        android:icon="@android:drawable/ic_menu_search"
+        android:title="Discover" />
+    <item
+        android:id="@+id/nav_library"
+        android:icon="@android:drawable/btn_star_big_on"
+        android:title="Library" />
+</menu>
