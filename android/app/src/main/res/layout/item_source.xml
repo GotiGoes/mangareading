@@ -32,16 +32,36 @@
             android:textColor="#94A3B8"
             android:textSize="12sp" />
 
-        <TextView
-            android:id="@+id/sourceCategory"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:background="#263147"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="2dp"
-            android:textColor="#8AB4F8"
-            android:textSize="11sp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/sourceCategory"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="#263147"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="2dp"
+                android:textColor="#5DA9B8"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/sourceResumeBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="#1E3A2F"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="2dp"
+                android:text="Resume"
+                android:textColor="#6EE7B7"
+                android:textSize="11sp"
+                android:visibility="gone" />
+        </LinearLayout>
     </LinearLayout>
 
     <Button

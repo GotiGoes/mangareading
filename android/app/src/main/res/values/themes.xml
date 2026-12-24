@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.MangaHub" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">#8AB4F8</item>
+        <item name="colorPrimary">#5DA9B8</item>
         <item name="colorOnPrimary">#0B1220</item>
         <item name="android:statusBarColor">#0F1117</item>
         <item name="android:navigationBarColor">#0F1117</item>

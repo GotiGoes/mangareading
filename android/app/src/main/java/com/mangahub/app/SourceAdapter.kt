@@ -16,15 +16,22 @@ data class MangaSource(
 
 class SourceAdapter(
     private val onOpen: (MangaSource) -> Unit,
+    private val onLongPress: (MangaSource) -> Unit,
     private val onToggleFavorite: (MangaSource) -> Unit
 ) : RecyclerView.Adapter<SourceAdapter.Holder>() {
 
     private var items: List<MangaSource> = emptyList()
     private var favorites: Set<String> = emptySet()
+    private var resumeMap: Map<String, String> = emptyMap()
 
-    fun submit(newItems: List<MangaSource>, favUrls: Set<String>) {
+    fun submit(
+        newItems: List<MangaSource>,
+        favUrls: Set<String>,
+        lastVisitedByRoot: Map<String, String>
+    ) {
         items = newItems
         favorites = favUrls
+        resumeMap = lastVisitedByRoot
         notifyDataSetChanged()
     }
 
@@ -40,7 +47,14 @@ class SourceAdapter(
         holder.desc.text = item.description.ifBlank { item.url }
         holder.category.text = item.category
         holder.bookmarkBtn.text = if (favorites.contains(item.url)) "★" else "☆"
+        val hasResume = resumeMap.containsKey(item.url) && resumeMap[item.url] != item.url
+        holder.resumeBadge.visibility = if (hasResume) View.VISIBLE else View.GONE
+
         holder.itemView.setOnClickListener { onOpen(item) }
+        holder.itemView.setOnLongClickListener {
+            onLongPress(item)
+            true
+        }
         holder.bookmarkBtn.setOnClickListener { onToggleFavorite(item) }
     }
 
@@ -50,6 +64,7 @@ class SourceAdapter(
         val name: TextView = view.findViewById(R.id.sourceName)
         val desc: TextView = view.findViewById(R.id.sourceDesc)
         val category: TextView = view.findViewById(R.id.sourceCategory)
+        val resumeBadge: TextView = view.findViewById(R.id.sourceResumeBadge)
         val bookmarkBtn: Button = view.findViewById(R.id.bookmarkBtn)
     }
 }

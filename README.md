@@ -1,40 +1,19 @@
 # MangaHub (Rust + Android)
 
-A lightweight Android app with a **Rust core** (`reqwest` + `scraper` + `serde` via JNI) and a native Android **WebView** interface. It fetches manga source directories from any compatible HTML or JSON URL, lets you search, filter, and bookmark sites, and provides an interactive in-app browser toolbar to use each site directly.
+A lightweight Android app with a **Rust core** (`reqwest` + `scraper` + `serde` via JNI) and a native Android **WebView** interface.
+
+## What's New in v1.1
+
+- **Custom App Icon:** Adaptive & round launcher icons bundled across all Android screen densities.
+- **Non-Destructive Directory Loading:** Loading a URL now **merges** new sources with your existing defaults and custom sites instead of replacing them (deduplicated in Rust).
+- **Import from WebView (JS-Rendered Sites):** Open any directory site in the built-in WebView and tap **Import** to extract links directly from the live rendered page into Rust.
+- **Rust Ad & Popup Blocker:** Blocks common ad/tracker/redirect hosts inside WebView (toggleable via **Shield** in the toolbar).
+- **Reading History & Resume:** Remembers the last chapter/page visited for each site and provides a **History** button to jump right back in.
+- **Reader Mode Tools:** Fullscreen immersive reading toggle and late-night screen dimmer.
+- **Category Filters & Source Management:** Filter by All / Saved / Official / Webtoon / Directory / Custom, and long-press any source card to edit, copy URL, or delete.
 
 ## Build the APK from Your Phone (GitHub Actions)
 
-1. Create a new repository on [GitHub](https://github.com/new) (public or private).
-2. Unzip `manga-hub-rust-android.zip` and upload all files/folders (including `.github/workflows/build-apk.yml`) to the repository's `main` branch.
-3. Open the **Actions** tab in your repo.
-4. Select **Build Android APK** (it runs automatically on push, or tap **Run workflow**).
-5. When the build finishes (~3–5 minutes), scroll to **Artifacts** and download **`manga-hub-debug-apk`**.
-6. Unzip the downloaded artifact on your phone and tap **`app-debug.apk`** to install (enable *Install unknown apps* if prompted).
-
-## Using the App
-
-- **Starter Sources:** Comes preloaded with official manga/webtoon platforms so you can test the interface right away.
-- **Load a Directory URL:** Enter any public HTML directory page or JSON feed URL in the top bar and tap **Load**. The Rust engine fetches the page, extracts site links/metadata, and updates the list.
-- **Add Custom Site:** Tap the **`+`** button to add any site manually.
-- **Interact with a Site:** Tap any source card to open it in the built-in WebView with Back, Forward, Reload, Home, and External Browser controls.
-
-## JSON Directory Format (Optional)
-
-If you host or point to a JSON file, either a top-level array or an object with a `sources` array is supported:
-
-```json
-[
-  {
-    "name": "Example Manga",
-    "url": "https://example.com",
-    "category": "Manga",
-    "description": "Optional short description"
-  }
-]
-```
-
-## Project Structure
-
-- `rust-core/` — Rust library (`libmangahub.so`) handling HTTP fetching (`rustls`), HTML/JSON parsing, and search filtering.
-- `android/` — Minimal Kotlin + Material 3 Android UI and interactive WebView host.
-- `.github/workflows/build-apk.yml` — Automated CI pipeline that cross-compiles Rust for `arm64-v8a` and builds `app-debug.apk`.
+1. Upload the unzipped files to your GitHub repo's `main` branch (replacing old files).
+2. Open the **Actions** tab and wait for **Build Android APK** to finish (~3–5 minutes).
+3. Download **`manga-hub-debug-apk`** from **Artifacts**, unzip, and install `app-debug.apk`.

@@ -1,5 +1,5 @@
 use jni::objects::{JClass, JString};
-use jni::sys::jstring;
+use jni::sys::{jboolean, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 use scraper::{Html, Selector};
 use serde::{Deserialize, Serialize};
@@ -25,6 +25,13 @@ fn default_category() -> String {
 struct FetchResponse {
     ok: bool,
     error: Option<String>,
+    sources: Vec<MangaSource>,
+}
+
+#[derive(Debug, Serialize)]
+struct MergeResponse {
+    added_count: usize,
+    total_count: usize,
     sources: Vec<MangaSource>,
 }
 
@@ -68,6 +75,20 @@ fn starter_sources() -> Vec<MangaSource> {
     ]
 }
 
+fn normalize_host_key(raw_url: &str) -> String {
+    if let Ok(u) = Url::parse(raw_url.trim()) {
+        if let Some(host) = u.host_str() {
+            let h = host.trim_start_matches("www.").to_lowercase();
+            let path = u.path().trim_end_matches('/');
+            if path.is_empty() || path == "/" {
+                return h;
+            }
+            return format!("{}{}", h, path.to_lowercase());
+        }
+    }
+    raw_url.trim().trim_end_matches('/').to_lowercase()
+}
+
 fn parse_json_directory(body: &str) -> Option<Vec<MangaSource>> {
     if let Ok(list) = serde_json::from_str::<Vec<MangaSource>>(body) {
         if !list.is_empty() {
@@ -84,7 +105,9 @@ fn parse_json_directory(body: &str) -> Option<Vec<MangaSource>> {
 
 fn is_ignored_host(host: &str, base_host: &str) -> bool {
     let h = host.to_lowercase();
-    if h == base_host.to_lowercase() {
+    let bh = base_host.trim_start_matches("www.").to_lowercase();
+    let nh = h.trim_start_matches("www.");
+    if !bh.is_empty() && nh == bh {
         return true;
     }
     let ignored = [
@@ -95,13 +118,68 @@ fn is_ignored_host(host: &str, base_host: &str) -> bool {
         "reddit.com",
         "github.com",
         "youtube.com",
+        "youtu.be",
         "instagram.com",
         "facebook.com",
         "t.me",
         "patreon.com",
         "ko-fi.com",
+        "buymeacoffee.com",
+        "play.google.com",
+        "apps.apple.com",
+        "google.com",
+        "cloudflare.com",
     ];
-    ignored.iter().any(|d| h == *d || h.ends_with(&format!(".{}", d)))
+    ignored
+        .iter()
+        .any(|d| nh == *d || nh.ends_with(&format!(".{}", d)))
+}
+
+fn is_blocked_ad_url(raw_url: &str) -> bool {
+    let Ok(parsed) = Url::parse(raw_url) else {
+        return false;
+    };
+    let Some(host) = parsed.host_str() else {
+        return false;
+    };
+    let h = host.to_lowercase();
+    let blocked_domains = [
+        "doubleclick.net",
+        "googlesyndication.com",
+        "googleadservices.com",
+        "adservice.google.com",
+        "pagead2.googlesyndication.com",
+        "popads.net",
+        "popcash.net",
+        "propellerads.com",
+        "adsterra.com",
+        "highrevenuegate.com",
+        "effectivegatecpm.com",
+        "exoclick.com",
+        "juicyads.com",
+        "trafficjunky.net",
+        "hilltopads.net",
+        "monetag.com",
+        "onclickalgo.com",
+        "a-ads.com",
+        "mgid.com",
+        "taboola.com",
+        "outbrain.com",
+        "adnxs.com",
+        "rubiconproject.com",
+        "pubmatic.com",
+        "criteo.com",
+        "amazon-adsystem.com",
+        "scorecardresearch.com",
+        "quantserve.com",
+        "histats.com",
+        "mc.yandex.ru",
+        "pushwoosh.com",
+        "onesignal.com",
+    ];
+    blocked_domains
+        .iter()
+        .any(|d| h == *d || h.ends_with(&format!(".{}", d)))
 }
 
 fn parse_html_directory(body: &str, base_url: &Url) -> Vec<MangaSource> {
@@ -125,7 +203,7 @@ fn parse_html_directory(body: &str, base_url: &Url) -> Vec<MangaSource> {
         let Some(host) = resolved.host_str() else {
             continue;
         };
-        if is_ignored_host(host, base_host) {
+        if is_ignored_host(host, base_host) || is_blocked_ad_url(resolved.as_str()) {
             continue;
         }
 
@@ -168,7 +246,7 @@ fn parse_html_directory(body: &str, base_url: &Url) -> Vec<MangaSource> {
             description,
         });
 
-        if results.len() >= 200 {
+        if results.len() >= 250 {
             break;
         }
     }
@@ -253,7 +331,7 @@ fn fetch_sources_impl(raw_url: &str) -> FetchResponse {
     if html_sources.is_empty() {
         return FetchResponse {
             ok: false,
-            error: Some("No external site links found on this page (it may load content dynamically via JavaScript).".into()),
+            error: Some("No external links found in raw HTML. Tip: Open this URL in WebView and tap 'Import' to extract JS-rendered links!".into()),
             sources: vec![],
         };
     }
@@ -265,21 +343,77 @@ fn fetch_sources_impl(raw_url: &str) -> FetchResponse {
     }
 }
 
-fn filter_sources_impl(sources_json: &str, query: &str) -> String {
+fn extract_from_html_impl(html: &str, raw_base_url: &str) -> FetchResponse {
+    let parsed_url = match Url::parse(raw_base_url.trim()) {
+        Ok(u) => u,
+        Err(e) => {
+            return FetchResponse {
+                ok: false,
+                error: Some(format!("Invalid base URL: {}", e)),
+                sources: vec![],
+            };
+        }
+    };
+    let sources = parse_html_directory(html, &parsed_url);
+    if sources.is_empty() {
+        return FetchResponse {
+            ok: false,
+            error: Some("No external site links found on the current page.".into()),
+            sources: vec![],
+        };
+    }
+    FetchResponse {
+        ok: true,
+        error: None,
+        sources,
+    }
+}
+
+fn merge_sources_impl(existing_json: &str, incoming_json: &str) -> MergeResponse {
+    let mut existing: Vec<MangaSource> = serde_json::from_str(existing_json).unwrap_or_default();
+    let incoming: Vec<MangaSource> = serde_json::from_str(incoming_json).unwrap_or_default();
+
+    // Ensure defaults are always present if existing was somehow empty
+    if existing.is_empty() {
+        existing = starter_sources();
+    }
+
+    let mut seen: HashSet<String> = existing.iter().map(|s| normalize_host_key(&s.url)).collect();
+    let mut added = 0usize;
+
+    for src in incoming {
+        let key = normalize_host_key(&src.url);
+        if seen.insert(key) {
+            existing.push(src);
+            added += 1;
+        }
+    }
+
+    MergeResponse {
+        added_count: added,
+        total_count: existing.len(),
+        sources: existing,
+    }
+}
+
+fn filter_sources_impl(sources_json: &str, query: &str, category: &str) -> String {
     let sources: Vec<MangaSource> = serde_json::from_str(sources_json).unwrap_or_default();
     let q = query.trim().to_lowercase();
-    if q.is_empty() {
-        return serde_json::to_string(&sources).unwrap_or_else(|_| "[]".into());
-    }
+    let cat = category.trim().to_lowercase();
+
     let filtered: Vec<MangaSource> = sources
         .into_iter()
         .filter(|s| {
-            s.name.to_lowercase().contains(&q)
+            let cat_ok = cat.is_empty() || cat == "all" || s.category.to_lowercase() == cat;
+            let query_ok = q.is_empty()
+                || s.name.to_lowercase().contains(&q)
                 || s.url.to_lowercase().contains(&q)
                 || s.category.to_lowercase().contains(&q)
-                || s.description.to_lowercase().contains(&q)
+                || s.description.to_lowercase().contains(&q);
+            cat_ok && query_ok
         })
         .collect();
+
     serde_json::to_string(&filtered).unwrap_or_else(|_| "[]".into())
 }
 
@@ -300,13 +434,53 @@ pub extern "system" fn Java_com_mangahub_app_RustBridge_fetchSources<'local>(
     _class: JClass<'local>,
     url: JString<'local>,
 ) -> jstring {
-    let url_str: String = env
-        .get_string(&url)
-        .map(|s| s.into())
-        .unwrap_or_default();
+    let url_str: String = env.get_string(&url).map(|s| s.into()).unwrap_or_default();
     let resp = fetch_sources_impl(&url_str);
     let json = serde_json::to_string(&resp)
         .unwrap_or_else(|_| r#"{"ok":false,"error":"Serialization error","sources":[]}"#.into());
+    env.new_string(json)
+        .expect("couldn't create java string")
+        .into_raw()
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mangahub_app_RustBridge_extractFromHtml<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    html: JString<'local>,
+    base_url: JString<'local>,
+) -> jstring {
+    let html_str: String = env.get_string(&html).map(|s| s.into()).unwrap_or_default();
+    let url_str: String = env
+        .get_string(&base_url)
+        .map(|s| s.into())
+        .unwrap_or_default();
+    let resp = extract_from_html_impl(&html_str, &url_str);
+    let json = serde_json::to_string(&resp)
+        .unwrap_or_else(|_| r#"{"ok":false,"error":"Serialization error","sources":[]}"#.into());
+    env.new_string(json)
+        .expect("couldn't create java string")
+        .into_raw()
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mangahub_app_RustBridge_mergeSources<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    existing_json: JString<'local>,
+    incoming_json: JString<'local>,
+) -> jstring {
+    let existing_str: String = env
+        .get_string(&existing_json)
+        .map(|s| s.into())
+        .unwrap_or_default();
+    let incoming_str: String = env
+        .get_string(&incoming_json)
+        .map(|s| s.into())
+        .unwrap_or_default();
+    let resp = merge_sources_impl(&existing_str, &incoming_str);
+    let json = serde_json::to_string(&resp)
+        .unwrap_or_else(|_| r#"{"added_count":0,"total_count":0,"sources":[]}"#.into());
     env.new_string(json)
         .expect("couldn't create java string")
         .into_raw()
@@ -318,17 +492,33 @@ pub extern "system" fn Java_com_mangahub_app_RustBridge_filterSources<'local>(
     _class: JClass<'local>,
     sources_json: JString<'local>,
     query: JString<'local>,
+    category: JString<'local>,
 ) -> jstring {
     let sources_str: String = env
         .get_string(&sources_json)
         .map(|s| s.into())
         .unwrap_or_default();
-    let query_str: String = env
-        .get_string(&query)
+    let query_str: String = env.get_string(&query).map(|s| s.into()).unwrap_or_default();
+    let category_str: String = env
+        .get_string(&category)
         .map(|s| s.into())
         .unwrap_or_default();
-    let out = filter_sources_impl(&sources_str, &query_str);
+    let out = filter_sources_impl(&sources_str, &query_str, &category_str);
     env.new_string(out)
         .expect("couldn't create java string")
         .into_raw()
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mangahub_app_RustBridge_isBlockedUrl<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    url: JString<'local>,
+) -> jboolean {
+    let url_str: String = env.get_string(&url).map(|s| s.into()).unwrap_or_default();
+    if is_blocked_ad_url(&url_str) {
+        JNI_TRUE
+    } else {
+        JNI_FALSE
+    }
 }

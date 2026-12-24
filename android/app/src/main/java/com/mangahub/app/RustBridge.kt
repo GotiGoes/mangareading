@@ -7,5 +7,8 @@ object RustBridge {
 
     external fun defaultSources(): String
     external fun fetchSources(url: String): String
-    external fun filterSources(sourcesJson: String, query: String): String
+    external fun extractFromHtml(html: String, baseUrl: String): String
+    external fun mergeSources(existingJson: String, incomingJson: String): String
+    external fun filterSources(sourcesJson: String, query: String, category: String): String
+    external fun isBlockedUrl(url: String): Boolean
 }

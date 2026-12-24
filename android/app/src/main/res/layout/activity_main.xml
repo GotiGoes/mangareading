@@ -13,14 +13,39 @@
         android:orientation="vertical"
         android:padding="14dp">
 
-        <TextView
+        <!-- Header Bar -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="MangaHub"
-            android:textColor="#F1F5F9"
-            android:textSize="22sp"
-            android:textStyle="bold"
-            android:paddingBottom="8dp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="8dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="MangaHub"
+                android:textColor="#F1F5F9"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/historyButton"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:text="History"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/restoreDefaultsButton"
+                style="?attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:text="Reset"
+                android:textSize="12sp" />
+        </LinearLayout>
 
         <!-- Directory URL Loader -->
         <LinearLayout
@@ -48,40 +73,92 @@
                 android:id="@+id/fetchButton"
                 android:layout_width="wrap_content"
                 android:layout_height="44dp"
-                android:layout_marginStart="8dp"
-                android:text="Load" />
-        </LinearLayout>
-
-        <!-- Search & Favorites Filter -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingBottom="8dp">
-
-            <EditText
-                android:id="@+id/searchInput"
-                android:layout_width="0dp"
-                android:layout_height="42dp"
-                android:layout_weight="1"
-                android:background="#1A1F2E"
-                android:hint="Search sources..."
-                android:inputType="text"
-                android:paddingHorizontal="12dp"
-                android:singleLine="true"
-                android:textColor="#F1F5F9"
-                android:textColorHint="#7C8598"
-                android:textSize="14sp" />
+                android:layout_marginStart="6dp"
+                android:text="Merge" />
 
             <Button
-                android:id="@+id/favFilterButton"
+                android:id="@+id/openUrlDirectButton"
                 style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="wrap_content"
-                android:layout_height="42dp"
-                android:layout_marginStart="8dp"
-                android:text="Saved" />
+                android:layout_height="44dp"
+                android:layout_marginStart="4dp"
+                android:minWidth="56dp"
+                android:text="Go" />
         </LinearLayout>
+
+        <!-- Search Bar -->
+        <EditText
+            android:id="@+id/searchInput"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginBottom="8dp"
+            android:background="#1A1F2E"
+            android:hint="Search sources by name, URL, or tag..."
+            android:inputType="text"
+            android:paddingHorizontal="12dp"
+            android:singleLine="true"
+            android:textColor="#F1F5F9"
+            android:textColorHint="#7C8598"
+            android:textSize="14sp" />
+
+        <!-- Category Filter Chips -->
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none"
+            android:paddingBottom="6dp">
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/categoryChipGroup"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:singleSelection="true"
+                app:selectionRequired="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipAll"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="All" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipSaved"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Saved" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipOfficial"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Official" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipWebtoon"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Webtoon" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipDirectory"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Directory" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipCustom"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Custom" />
+            </com.google.android.material.chip.ChipGroup>
+        </HorizontalScrollView>
 
         <TextView
             android:id="@+id/statusText"
@@ -109,80 +186,176 @@
         app:srcCompat="@android:drawable/ic_input_add" />
 
     <!-- Embedded Interactive WebView -->
-    <LinearLayout
+    <FrameLayout
         android:id="@+id/webContainer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical"
         android:visibility="gone"
         android:background="#0F1117">
 
-        <ProgressBar
-            android:id="@+id/webProgress"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="3dp"
-            android:max="100"
-            android:visibility="gone" />
-
-        <WebView
-            android:id="@+id/siteWebView"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:background="#151924"
-            android:gravity="center"
-            android:orientation="horizontal"
-            android:paddingHorizontal="6dp">
+            android:layout_height="match_parent"
+            android:orientation="vertical">
 
-            <Button
-                android:id="@+id/btnBack"
-                style="?attr/borderlessButtonStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Back"
-                android:textSize="12sp" />
+            <!-- Compact Top Web Bar -->
+            <LinearLayout
+                android:id="@+id/webTopBar"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:background="#151924"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="10dp">
 
-            <Button
-                android:id="@+id/btnForward"
-                style="?attr/borderlessButtonStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Fwd"
-                android:textSize="12sp" />
+                <TextView
+                    android:id="@+id/webTitleText"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:singleLine="true"
+                    android:text="Loading..."
+                    android:textColor="#E2E8F0"
+                    android:textSize="13sp" />
 
-            <Button
-                android:id="@+id/btnReload"
-                style="?attr/borderlessButtonStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Reload"
-                android:textSize="12sp" />
+                <Button
+                    android:id="@+id/btnShield"
+                    style="?attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="8dp"
+                    android:text="Shield: ON"
+                    android:textSize="11sp" />
 
-            <Button
-                android:id="@+id/btnExternal"
-                style="?attr/borderlessButtonStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Browser"
-                android:textSize="12sp" />
+                <Button
+                    android:id="@+id/btnDim"
+                    style="?attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="8dp"
+                    android:text="Dim"
+                    android:textSize="11sp" />
 
-            <Button
-                android:id="@+id/btnHome"
-                style="?attr/borderlessButtonStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Sources"
-                android:textSize="12sp" />
+                <Button
+                    android:id="@+id/btnFullscreen"
+                    style="?attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="8dp"
+                    android:text="Full"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/webProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:max="100"
+                android:visibility="gone" />
+
+            <WebView
+                android:id="@+id/siteWebView"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <!-- Bottom Navigation Bar -->
+            <LinearLayout
+                android:id="@+id/webBottomBar"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:background="#151924"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="4dp">
+
+                <Button
+                    android:id="@+id/btnBack"
+                    style="?attr/borderlessButtonStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:paddingHorizontal="2dp"
+                    android:text="Back"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnForward"
+                    style="?attr/borderlessButtonStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:paddingHorizontal="2dp"
+                    android:text="Fwd"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnReload"
+                    style="?attr/borderlessButtonStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:paddingHorizontal="2dp"
+                    android:text="Reload"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnImportPage"
+                    style="?attr/borderlessButtonStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:paddingHorizontal="2dp"
+                    android:text="Import"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnExternal"
+                    style="?attr/borderlessButtonStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:paddingHorizontal="2dp"
+                    android:text="Ext"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnHome"
+                    style="?attr/borderlessButtonStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:paddingHorizontal="2dp"
+                    android:text="Home"
+                    android:textSize="11sp" />
+            </LinearLayout>
         </LinearLayout>
-    </LinearLayout>
+
+        <!-- Night Dimmer Overlay (non-interactive pass-through) -->
+        <View
+            android:id="@+id/dimOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#66000000"
+            android:clickable="false"
+            android:focusable="false"
+            android:visibility="gone" />
+
+        <!-- Floating Exit Fullscreen Button -->
+        <Button
+            android:id="@+id/btnExitFullscreen"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="12dp"
+            android:alpha="0.75"
+            android:text="Exit Full"
+            android:textSize="11sp"
+            android:visibility="gone" />
+    </FrameLayout>
 </FrameLayout>
